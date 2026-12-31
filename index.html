@@ -23,6 +23,7 @@ html{background:var(--edge,#17121f)}
 body{position:fixed;inset:0;background:var(--edge,#17121f);color:#fff1d6;color-scheme:dark;font:500 16px/1.35 'Pixelify Sans',ui-monospace,monospace}
 #stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 #stage.turned{transform:translate(-50%,-50%) rotate(90deg)}
+#stage.turned.left{transform:translate(-50%,-50%) rotate(-90deg)}
 canvas{display:block;width:100%;height:100%;cursor:crosshair;image-rendering:pixelated;outline:none}
 button{font:inherit;color:#fff1d6;background:#1d1a2e;border:2px solid #c9923a;border-radius:4px;min-height:44px;min-width:44px;padding:4px 14px;cursor:pointer}
 button:focus-visible{outline:3px solid #ffe09a;outline-offset:2px}
@@ -41,7 +42,6 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 #forms,#side{display:flex;flex-direction:column;gap:8px;flex:none}#forms{width:112px}#forms button{flex:1;padding:2px 6px}#side{width:74px}#side button{padding:4px 6px}
 #plays{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
 #plays button{display:flex;flex-direction:column;padding:4px;min-height:0;background:#24361f;overflow:hidden}#plays button.run{background:#3a2a1c}#plays canvas{flex:1;min-height:0;width:100%;height:0;cursor:pointer;image-rendering:auto}#plays span{flex:none;line-height:1.25;white-space:nowrap}
-#stage.up #sheet{top:-60%;bottom:-60%;flex-wrap:wrap;align-content:center}#stage.up #forms{flex-direction:row;width:100%;flex-wrap:wrap}#stage.up #plays{flex:none;width:100%;height:56%}#stage.up #side{flex-direction:row;width:100%}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head><body>
@@ -56,7 +56,7 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 <div id="menu" role="dialog" aria-modal="true" aria-label="Menu"><div class="card">
   <p id="help">Pick a formation, then a play. Yellow lines are routes and orange is the run. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight.</p>
   <div class="row" role="group" aria-label="Lighting"><button id="golden_hour" aria-pressed="true">Golden hour</button><button id="night" aria-pressed="false">Night game</button></div>
-  <div class="row"><button id="turn" hidden>Keep the game upright</button><button id="shut">Back to the game</button></div>
+  <div class="row"><button id="shut">Back to the game</button></div>
   <p id="size"></p>
 </div></div>
 </div>
@@ -88,16 +88,19 @@ const Z=2,KX=1.6,KD=.72,FY=84,PX=x=>x*KX,PY=d=>FY+d*KD,WORLD=1664,TALL=408,TOP=0
 const $=i=>document.getElementById(i),cv=$('c'),stage=$('stage'),SOFT={willReadFrequently:true};let g=cv.getContext('2d');
 const lo=document.createElement('canvas');lo.width=VW;lo.height=VH;const w=lo.getContext('2d',SOFT);   // small pixel art is composed in plain memory and sent to the screen once a frame
 const top_=document.createElement('canvas'),tg=top_.getContext('2d'),HUDH=210;
-let turned=false,upright=false;
-// Fill the screen. A phone held upright gets the game sideways, so it fills the screen even when the app does not rotate.
+let turned=false,dir=1;
+// The game is always landscape. iPhones do not let a web app lock rotation, so when the phone goes to portrait the picture is turned back by a quarter,
+// the same way the phone was last held sideways. On the glass it stays exactly where it was.
+const angle=()=>window.orientation!==undefined?window.orientation:screen.orientation?screen.orientation.angle:0;
+const hold=()=>{try{const p=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(p&&p.catch)p.catch(()=>{})}catch{}};hold();      // phones that do allow a real lock get one
 // In the Claude app the page also runs under the top bar and the notch: the field goes all the way out there, while the score, buttons and players stay clear of it.
 let pad={l:10,r:10,y:10,t:0,s:0};
-function fit(){const W=innerWidth,H=innerHeight;if(!W||!H)return;const tall=H>W*1.05&&W<700;turned=tall&&!upright;const a=turned?H:W,b=turned?W:H,up=tall&&upright;
-  const c=getComputedStyle($('safe')),px=k=>parseFloat(c['padding'+k])||0,q=['Top','Right','Bottom','Left'].map(px),[T,R_,B,L]=up?[0,0,0,0]:turned?[q[1],q[2],q[3],q[0]]:q;
+function fit(){const W=innerWidth,H=innerHeight;if(!W||!H)return;turned=H>W*1.05&&W<700;const o=angle();if(!turned&&W<1100&&o)dir=o===90?1:-1;const a=turned?H:W,b=turned?W:H,up=false;
+  const c=getComputedStyle($('safe')),px=k=>parseFloat(c['padding'+k])||0,q=['Top','Right','Bottom','Left'].map(px),ends=Math.max(q[0],q[2]),[T,R_,B,L]=turned?[dir>0?q[1]:q[3],ends,Math.max(dir>0?q[3]:q[1],ends?21:0),ends]:q;
   const vh=up?360:2*Math.round(clamp(360*b/Math.max(1,b-T),360,404)/2),v=2*Math.round(clamp(vh*a/b,640,960)/2),k=Math.min(a/v,b/vh),bar=T>36;
   pad={t:T/k,s:Math.min(48,L/k*.75),l:bar?(L+24)/k:Math.max(10,L/k+4),r:bar?(R_+146)/k:Math.max(10,R_/k+4),y:bar?Math.max(4,(T-34)/k-14):10+T/k};           // the app's round buttons sit in the corners of its bar, so the score goes between them
   for(const[n,z]of[['--l',L],['--r',R_],['--b',B],['--t',T]])stage.style.setProperty(n,Math.max(12,z+(z?4:0))+'px');
-  stage.classList.toggle('turned',turned);stage.classList.toggle('up',up);stage.style.width=v*k+'px';stage.style.height=vh*k+'px';$('turn').hidden=!tall;$('turn').textContent=upright?'Fill the screen sideways':'Keep the game upright';
+  stage.classList.toggle('turned',turned);stage.classList.toggle('left',turned&&dir<0);stage.style.width=v*k+'px';stage.style.height=vh*k+'px';
   if(v!==VW||vh!==VH||top_.width!==v*Z){VW=v;VH=vh;lo.width=v;lo.height=vh;cv.width=v*Z;cv.height=vh*Z;top_.width=v*Z}top_.height=HUDH*Z;drawn='';
   // Some viewers keep the page inside a frame narrower than the phone. They paint that frame in the page's own colour, so it is made turf and the picture fades into it.
   const S_=Math.max(screen.width,screen.height),s_=Math.min(screen.width,screen.height),touch=matchMedia('(pointer:coarse)').matches,long=S_-a>30&&S_-a<220,short=s_-b>30&&s_-b<140,boxed=touch&&s_<520&&!up&&!(T||R_||B||L)&&!document.fullscreenElement&&(long||short);
@@ -516,7 +519,7 @@ function hud(){
 }
 
 // ---------- input ----------
-const at=e=>{const r=cv.getBoundingClientRect();return turned?{x:(e.clientY-r.top)/r.height*VW,y:(r.right-e.clientX)/r.width*VH}:{x:(e.clientX-r.left)/r.width*VW,y:(e.clientY-r.top)/r.height*VH}};
+const at=e=>{const r=cv.getBoundingClientRect();return turned&&dir<0?{x:(r.bottom-e.clientY)/r.height*VW,y:(e.clientX-r.left)/r.width*VH}:turned?{x:(e.clientY-r.top)/r.height*VW,y:(r.right-e.clientX)/r.width*VH}:{x:(e.clientX-r.left)/r.width*VW,y:(e.clientY-r.top)/r.height*VH}};
 let press=null;const keys={};
 const again=()=>{if(S.replay){stopReplay();return true}if(S.phase==='over'&&S.over>1.1){calling(true);return true}};
 let pid=null,sw=null;
@@ -570,12 +573,12 @@ const paint=async m=>{const i=await load(`field_${m}.png`),c=document.createElem
 function choose(form,play,flip){book={form,play,flip:!!flip};if(S)stopReplay();reset()}
 // ---------- the call sheet ----------
 let tab='spread';
-function chart(c,form,play,flip){const C=Book.call(form,play,flip),W=c.width=c.clientWidth*2||320,H=c.height=c.clientHeight*2||200,t=c.getContext('2d'),X=v=>(v+9.5)/36*W,Y=v=>(v+27)/54*H,u=W/160;
-  t.lineWidth=u;t.strokeStyle='rgba(255,241,214,.14)';for(let v=-5;v<26;v+=5){t.beginPath();t.moveTo(X(v),0);t.lineTo(X(v),H);t.stroke()}t.strokeStyle='#5aaaff';t.beginPath();t.moveTo(X(0),0);t.lineTo(X(0),H);t.stroke();
-  const line=(P,col)=>{t.strokeStyle=t.fillStyle=col;t.lineWidth=2*u;t.lineJoin='round';t.beginPath();P.forEach(([a,b],i)=>i?t.lineTo(X(a),Y(b)):t.moveTo(X(a),Y(b)));t.stroke();const n=P.length,[a,b]=P[n-1],[e,f]=P[n-2],an=Math.atan2(Y(b)-Y(f),X(a)-X(e));t.beginPath();for(const[k,o]of[[5,0],[-2,3.6],[-2,-3.6]])t.lineTo(X(a)+(Math.cos(an)*k-Math.sin(an)*o)*u,Y(b)+(Math.sin(an)*k+Math.cos(an)*o)*u);t.fill()};
-  const far=24;for(const k in C.men){const m=C.men[k];if(m.route){const P=[[m.x,m.y]];for(const q of m.route){const[a,b]=P[P.length-1];if(q.x>far){P.push([far,b+(q.y-b)*(far-a)/(q.x-a)]);break}P.push([q.x,q.y])}line(P,'#ffd257')}}
+function chart(c,form,play,flip){const C=Book.call(form,play,flip),W=c.width=c.clientWidth*2||320,H=c.height=c.clientHeight*2||200,t=c.getContext('2d'),X=(up,across)=>(across+27)/54*W,Y=up=>H-(up+9.5)/34.5*H,u=Math.min(W/160,H/110);
+  t.lineWidth=u;const row=(v,c)=>{t.strokeStyle=c;t.beginPath();t.moveTo(0,Y(v));t.lineTo(W,Y(v));t.stroke()};for(let v=-5;v<25;v+=5)row(v,'rgba(255,241,214,.14)');row(0,'#5aaaff');
+  const line=(P,col)=>{const Q=P.map(([a,b])=>[X(a,b),Y(a)]);t.strokeStyle=t.fillStyle=col;t.lineWidth=2*u;t.lineJoin='round';t.beginPath();for(const q of Q)t.lineTo(...q);t.stroke();const n=Q.length,[a,b]=Q[n-1],[e,f]=Q[n-2],an=Math.atan2(b-f,a-e);t.beginPath();for(const[k,o]of[[5,0],[-2,3.6],[-2,-3.6]])t.lineTo(a+(Math.cos(an)*k-Math.sin(an)*o)*u,b+(Math.sin(an)*k+Math.cos(an)*o)*u);t.fill()};
+  const far=23;for(const k in C.men){const m=C.men[k];if(m.route){const P=[[m.x,m.y]];for(const q of m.route){const[a,b]=P[P.length-1];if(q.x>far){P.push([far,b+(q.y-b)*(far-a)/(q.x-a)]);break}P.push([q.x,q.y])}line(P,'#ffd257')}}
   if(C.run){const m=C.men.B,s=Math.sign(C.aim)||1;line([[m.x,m.y],...(C.run==='counter'?[[m.x+1.4,m.y-s*2.4]]:[]),[-2.4,C.aim*.8],[7,C.aim*1.1]],'#ff8a5a')}
-  const dot=(a,b,col)=>{t.fillStyle='#120f1c';t.fillRect(X(a)-4*u,Y(b)-4*u,8*u,8*u);t.fillStyle=col;t.fillRect(X(a)-3*u,Y(b)-3*u,6*u,6*u)};
+  const dot=(a,b,col)=>{t.fillStyle='#120f1c';t.fillRect(X(a,b)-3.6*u,Y(a)-3.6*u,7.2*u,7.2*u);t.fillStyle=col;t.fillRect(X(a,b)-2.7*u,Y(a)-2.7*u,5.4*u,5.4*u)};
   for(const y of[-4.75,-2.4,0,2.4,4.75])dot(-1.5,y*1.12,'#c9b48a');for(const k in C.men)dot(C.men[k].x,C.men[k].y,k==='Q'?'#fff1d6':'#ff7a4a')}
 function sheet(form){if(form)tab=form;const f=Book.FORMS[tab];
   $('forms').replaceChildren(...Object.keys(Book.FORMS).map(k=>{const b=document.createElement('button');b.textContent=Book.FORMS[k].short;b.setAttribute('aria-pressed',k===tab);b.onclick=()=>sheet(k);return b}));
@@ -593,8 +596,8 @@ $('more').addEventListener('click',()=>menu(true));$('shut').addEventListener('c
 $('menu').addEventListener('click',e=>{if(e.target===$('menu'))menu(false)});addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 const big=()=>document.fullscreenElement||document.webkitFullscreenElement,canBig=()=>document.fullscreenEnabled||document.webkitFullscreenEnabled;
 $('full').addEventListener('click',async()=>{const d=document.documentElement;try{await(d.requestFullscreen?d.requestFullscreen({navigationUI:'hide'}):d.webkitRequestFullscreen())}catch{$('full').remove()}fit()});
-const bigNow=()=>{if($('full'))$('full').hidden=!canBig()||!!big();fit()};for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,bigNow);
-$('turn').addEventListener('click',()=>{upright=!upright;fit()});
+const bigNow=()=>{if($('full'))$('full').hidden=!canBig()||!!big();fit()};for(const e of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(e,()=>{bigNow();hold()});
+addEventListener('orientationchange',()=>{fit();hold()});
 addEventListener('resize',()=>{fit();if(stage.classList.contains('calling'))sheet()});if(window.ResizeObserver)new ResizeObserver(fit).observe(document.documentElement);if(window.ResizeObserver)new ResizeObserver(fit).observe($('safe'),{box:'border-box'});
 
 // ---------- start ----------
