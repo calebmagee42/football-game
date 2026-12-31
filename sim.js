@@ -133,8 +133,8 @@ function step(S,fight){
     const ft=46*support(R)*up*dt;R.vx+=R.tx*ft;R.vd+=R.td*ft;                                               // stumbling: the feet chase the lean
     const tire=8+17*Math.min(1.5,S.t-S.contact)+Math.max(0,R.vx)*.07;R.wx+=pullX*tire*dt;R.wd+=pullD*tire*dt;   // hanging weight wears him down
     const w=tip(R,dt,R.want?.12:0,0,19*(1+.4*sk(Q.bl))*(1+S.fight*.25)*support(R)*legs/(1+load*1.25)/(1+(S.wear||0)*1.7*(1-.45*sk(Q.bl))));
-    // down by contact: his backside (tipping back) or knee and elbow (tipping forward) is on the grass, so the play is dead right there
-    const n=mag(R),back=R.tx<-.35*n;if(n>=(back?.95:1.08)&&R.z<1.5&&S.contact){R.down=1;R.touch=S.t;S.spot=R.x;S.spotD=R.d;for(const T of S.tacklers)if(T.grip>0){if(T.collar&&!S.pocket)flag(S,'collar',T);if(T.hip)flag(S,'hip',T)}R.vz=0;R.z=0;thud(S,R,2)}}
+    // down by contact: his backside (tipping back) or knee and elbow (tipping forward) is on the grass, so the play is dead right there. In the game this holds even if he shook the tackler off first and fell a moment later
+    const n=mag(R),back=R.tx<-.35*n;if(n>=(back?.95:1.08)&&R.z<1.5&&(S.open||S.contact)){R.down=1;R.touch=S.t;S.spot=R.x;S.spotD=R.d;for(const T of S.tacklers)if(T.grip>0){if(T.collar&&!S.pocket)flag(S,'collar',T);if(T.hip)flag(S,'hip',T)}R.vz=0;R.z=0;thud(S,R,2)}}
   else{const n=mag(R);tip(R,dt,0,0,0);const k=mag(R);if(k<n&&k>0){R.tx*=n/k;R.td*=n/k}R.vz=0}                      // once down he settles, he never bounces back up
   move(R,dt);
   // the play ends only when the physics says so

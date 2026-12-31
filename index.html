@@ -643,9 +643,11 @@ function ring(x,y,r,col,time){r=Math.round(r);const n=((time*14|0)%9+9)%9,W=2*r+
   w.drawImage(c,Math.round(x)-m,Math.round(y)-h)}
 const motes=Array.from({length:46},()=>({x:R()*VW,y:R()*VH,s:.4+R(),p:R()*6}));
 let clock=0,lite=false,redraw=99,turnOf=0;
+// a route is drawn up to a line across the field and cut off there. A leg that runs straight across, past that line, has no crossing point
+const upTo=(P,far)=>{const o=[P[0]];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(b.x>far&&a.x<far){o.push({x:far,y:lerp(a.y,b.y,(far-a.x)/(b.x-a.x))});break}o.push(b)}return o};
 // the call drawn on the grass before the snap, gone as soon as the ball moves
 function playArt(cam,cy){const a=S.phase==='ready'?1:S.t<.12?1-S.t/.12:0;if(a<=0)return;w.globalAlpha=a;const L=[];
-  for(const p of S.routes)L.push([[p.home0||(p.home0={x:p.x,y:p.y}),...p.route.map((q,i)=>i===p.route.length-1&&q.x>LOS+180?{x:LOS+180,y:lerp(p.route[i-1].y,q.y,(LOS+180-p.route[i-1].x)/(q.x-p.route[i-1].x))}:q)],'#ffe34d']);
+  for(const p of S.routes)L.push([upTo([p.home0||(p.home0={x:p.x,y:p.y}),...p.route],LOS+180),'#ffe34d']);
   if(S.C.run)L.push([[S.rb.home0||(S.rb.home0={x:S.rb.x,y:S.rb.y}),{x:LOS-22,y:MID+S.C.aim*YD*.8},{x:LOS+30,y:MID+S.C.aim*YD*1.05}],'#ff9440']);
   for(const[P,c]of L){const Q=P.map(q=>[PX(q.x)-cam,PY(q.y)-cy]),n=Q.length,[ex,ey]=Q[n-1],[fx,fy]=Q[n-2],l=Math.hypot(ex-fx,ey-fy)||1,ux=(ex-fx)/l,uy=(ey-fy)/l;
     for(const[g_,col]of[[1,'#1d2410'],[0,c]]){w.fillStyle=col;for(let i=1;i<n;i++){const[ax,ay]=Q[i-1],[bx,by]=Q[i],m=Math.hypot(bx-ax,by-ay);for(let u=0;u<=m;u+=2)w.fillRect(Math.round(lerp(ax,bx,u/m))-1-g_,Math.round(lerp(ay,by,u/m))-1-g_,3+2*g_,3+2*g_)}
