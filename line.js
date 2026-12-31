@@ -149,7 +149,7 @@ function lose(L,T,b){
   if(b.G>.02&&!b.held&&b.hr<risk*2.2){if(!b.grab){b.grab=L.t}if(L.t-b.grab<.5){T.va*=.86;T.vl*=.86;if(L.t-b.grab>.2&&!b.foul){b.foul=1;hold(L,b,T)}b.G=.4;return}b.held=1}
   b.on=null;b.lost=T;b.lostT=L.t;b.think=L.t+.3*(1-.6*sk(b.k.aw));b.man=null;b.hr=L.rnd();if(!mine(L,T).length)beaten(L,T,b)}
 function beaten(L,T,b){T.mvWon=T.mv?T.mv.k:null;const how=T.mv?MOVE[T.mv.k].name:'Effort';if(!L.win&&(L.pass||L.R.x<T.x-2)){L.win={t:L.t,how,kind:T.mv?T.mv.M.kind:'effort',lean:T.mv?T.mv.fw:0,num:T.num,b:b.num}}note(L,`${T.num} beats ${b.num}`,'win',T,'Beat him');T.wonT=L.t;T.mv=null;T.eng=0;T.beat=L.t+.12;T.next=L.t+.6;const a=len(T.vx,T.vd);T.vl=0}
-function release(L,T){T.ext=0;T.eng=0;T.beat=0;T.picked=0;T.lunge=0;T.hit=0;T.missed=0;T.ready=L.S.t;T.want=T.top*1.06}
+function release(L,T){T.ext=0;T.eng=0;T.beat=0;T.picked=0;T.lunge=0;T.hit=0;T.missed=0;T.ready=L.S.t;T.want=T.top*(L.game?1:1.06)}
 function hold(L,b,T){const px=(b.x+T.x)/2,pd=(b.d+T.d)/2,views=L.refs.map(r=>{const x=r.body?r.body.x:r.x,d=r.body?r.body.d:r.d,vx=px-x,vd=pd-d,l=len(vx,vd);let clear=1;for(const o of L.all){if(o===b||o===T)continue;const t=((o.x-x)*vx+(o.d-d)*vd)/l,off=Math.abs((o.x-x)*vd-(o.d-d)*vx)/l;if(t>0&&t<l-2.5&&off<4.5)clear=0}
     const score=PLAIN*(clear?1:.5)*cl(1.2-l/330,.5,1.1)*r.eye;return{who:r.who,x,d,px,pd,clear,score,saw:score>.62}}),seen=views.some(v=>v.saw),f={t:L.t,name:'Holding',k:'hold',on:'offense',by:views.reduce((a,v)=>v.score>a.score?v:a).who,b,x:px,d:pd,views,seen,why:views.every(v=>!v.clear)?'Every ref was screened by bodies':'Nobody was looking at that block'};L.fouls.push(f);if(seen)L.flags.push(f)}
 // two bodies cannot share the same ground
