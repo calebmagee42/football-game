@@ -13,6 +13,7 @@
 <style>
 @font-face{font-family:'Pixelify Sans';src:url(pixelify.woff) format('woff');font-weight:400 700;font-display:swap}
 @media (display-mode:standalone),(display-mode:fullscreen){#full{display:none!important}}
+#boot{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#17121f;color:#fff1d6;text-align:center;padding:24px}#boot p{margin:0;font-size:20px}
 #install{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:rgba(18,15,28,.9);padding:16px;overflow:auto}
 #install div{max-width:440px;margin:auto}#install img{width:72px;height:72px;border-radius:16px;float:left;margin:0 16px 8px 0}#install p{margin:0 0 12px}#install ol{clear:both;margin:0 0 14px;padding-left:22px}#install li{margin:4px 0}
 </style>
@@ -72,6 +73,16 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 <div class="sr" id="say" aria-live="polite"></div>
 <div id="install" hidden><div><img src="icon-180.png" alt=""><p>Put the game on your home screen to play it full screen, with no borders.</p>
 <ol><li>Tap Share. In newer Safari it is under the three dots.</li><li>Tap Add to Home Screen, then Add.</li><li>Open Football from its new icon.</li></ol><button id="here">Play here instead</button></div></div>
+<div id="boot"><p id="bootsay">Loading the game</p><button id="fresh" hidden>Load a fresh copy</button></div>
+<script>
+{ // says what is happening until the game has started, and offers a way out if it never does
+const box=document.getElementById('boot'),say=document.getElementById('bootsay'),fresh=document.getElementById('fresh'),t0=Date.now();let bad='';
+addEventListener('error',e=>{if(window.game||bad)return;const t=e.target;bad=t&&t.src?'could not load '+t.src.split('/').pop():e.message||'';},true);
+const tick=setInterval(()=>{if(window.game){box.remove();clearInterval(tick);return}
+  const s=(Date.now()-t0)/1000;if(s>8||bad){say.textContent=bad?'The game did not start: '+bad:'Still loading after '+Math.round(s)+' seconds. The connection may be slow.';fresh.hidden=false}},200);
+fresh.addEventListener('click',async()=>{fresh.disabled=true;const quit=setTimeout(()=>location.replace('./?fresh='+Date.now()),4000);   // your stats stay: they are not part of the saved copy
+  try{for(const r of await navigator.serviceWorker.getRegistrations())if(r.scope===new URL('./',location.href).href)await r.unregister();for(const k of await caches.keys())if(k.startsWith('football-'))await caches.delete(k)}catch{}clearTimeout(quit);location.replace('./?fresh='+Date.now())})}
+</script>
 <script>
 { // Home screen app: saved stats, offline play, and the install steps
 const KEY='football-save';let take=null,data;try{data=JSON.parse(localStorage.getItem(KEY))||undefined}catch{}
@@ -82,7 +93,9 @@ const app=navigator.standalone||matchMedia('(display-mode:standalone),(display-m
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!app){box.hidden=false;document.getElementById('here').addEventListener('click',()=>{box.hidden=true})}
 let touched=false;addEventListener('pointerdown',()=>{touched=true},{once:true,capture:true});
 if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!touched)location.reload()});   // a new version loads at launch, never mid-play
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{                                          // a new version loads at launch, never mid-play
+    let last=1;try{last=+sessionStorage.getItem('football-reload')||0;sessionStorage.setItem('football-reload',Date.now())}catch{}
+    if(had&&!touched&&Date.now()-last>6e4&&last!==1)location.reload()});                                      // and at most once a minute, or two copies of the site taking turns would reload it forever
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
 }
 </script>
