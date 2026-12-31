@@ -1,4 +1,4 @@
-const V='football-4d02e360f5',FILES=["./", "app.webmanifest", "behind.js", "drive.js", "field_golden_hour.png", "field_night.png", "icon-180.png", "icon-192.png", "icon-512.png", "line.js", "pixelify-license.txt", "pixelify.woff", "playbook.js", "pose.js", "rig.js", "sim.js"];
+const V='football-64df013f38',FILES=["./", "app.webmanifest", "back.js", "drive.js", "field_golden_hour.png", "field_night.png", "icon-180.png", "icon-192.png", "icon-512.png", "line.js", "pixelify-license.txt", "pixelify.woff", "playbook.js", "pose.js", "rig.js", "scene.js", "sim.js"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('football-')&&n!==V).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
