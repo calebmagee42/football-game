@@ -177,17 +177,17 @@ function loose(S,dt){const B=S.ball,own=S.owner;if(own){B.x=own.x;B.d=own.d}
   if(!own){B.vz-=G*dt;B.x+=B.vx*dt;B.d+=B.vd*dt;B.z+=B.vz*dt;B.ang+=B.spin*dt;
     if(B.z<=0){B.z=0;if(B.vz<-14){B.vz*=-.52;const k=Math.cos(B.ang)*-B.vz*.45;B.vx=B.vx*.65+k;B.vd=B.vd*.65+Math.sin(B.ang*1.7)*B.vz*.35;B.spin=-B.spin*.7}   // a pointed ball kicks off at odd angles
       else{B.vz=0;const v=len(B.vx,B.vd),k=v?Math.max(0,v-55*dt)/v:0;B.vx*=k;B.vd*=k;B.spin=B.vx*.12}}}
-  const near=S.mates?S.all.concat(S.mates):S.all;
+  const near=S.mates?S.all.concat(S.mates):S.all,crowd=b=>S.open&&near.some(o=>o!==b&&!(o.down&&o.downT>1)&&len(o.x-B.x,o.d-B.d)<34);          // alone with it, a man scoops it up and goes; in a crowd he falls on it
   for(const b of near){const x=B.x-b.x,d=B.d-b.d,l=len(x,d)||1,ready=S.t-S.fumbleT>(b.runner?.65:b.def?.25:.35)&&!own,m=mag(b);
     if(b.down){tip(b,dt,0,0,0);b.crawl=ready&&b.downT>.25&&!b.z;if(b.crawl)steer(b,x/l*24,d/l*24,170,dt)}
-    else{const go=ready&&m<.9;if(go){b.face=Math.abs(x)>3?Math.sign(x):b.face;if(!b.dive)steer(b,x/l*62,d/l*62,230,dt);if(!b.dive&&l<15&&B.z<7){b.dive=1;b.wx+=x/l*5;b.wd+=d/l*5;b.vx+=x/l*14;b.vd+=d/l*14}}
+    else{const go=ready&&m<.9;if(go){b.face=Math.abs(x)>3?Math.sign(x):b.face;if(!b.dive)steer(b,x/l*62,d/l*62,230,dt);if(!b.dive&&l<15&&B.z<7&&(!S.open||crowd(b))){b.dive=1;b.wx+=x/l*5;b.wd+=d/l*5;b.vx+=x/l*14;b.vd+=d/l*14}}
       tip(b,dt,b.dive?x/l:0,b.dive?d/l:0,b.dive?4:15*support(b));if(b.runner&&mag(b)>1.1&&b.z<1.5){b.down=1;thud(S,b,2)}else if(b.down&&!b.thudded){b.thudded=1;thud(S,b,b.downW||2)}}
     move(b,dt);
     if(ready&&B.z<5){const h=shoulder(b),gap=Math.min(len(B.x-b.x,B.d-b.d),len(B.x-h.x,B.d-h.d));
       if(gap<7&&!S.result){b.secure=(b.secure||0)+dt*(1+.35*sk(b.def?b.k.st:b.k.bs))*(b.down||b.dive?1:.4);B.vx*=1-dt*6;B.vd*=1-dt*6;if(b.secure>.2&&!S.owner){S.owner=b;b.ball=1}}else b.secure=0}}
   if(!own&&!S.result&&S.t-S.fumbleT>5){S.owner=near.reduce((a,b)=>len(B.x-a.x,B.d-a.d)<len(B.x-b.x,B.d-b.d)?a:b);S.owner.ball=1}
   if(S.open&&!S.owner&&!S.result&&S.box&&(B.d<S.box[0]-2||B.d>S.box[1]+2||B.x>S.goal+78)){S.result={kind:'fumble',by:B.x>=S.goal?'defense':'offense',out:1,x:Math.min(S.fumbleX,B.x),d:B.d,hits:S.hits.length};S.endT=S.t}
-  if(S.owner&&!S.result){S.result={kind:'fumble',by:S.owner.def?'defense':'offense',x:S.owner.x,d:S.owner.d,yards:(S.fumbleX-S.contactX)/YD,hits:S.hits.length};S.endT=S.t}}
+  if(S.owner&&!S.result){const o=S.owner;S.result={kind:'fumble',by:S.owner.def?'defense':'offense',who:o,scoop:!!S.open&&!o.down&&!o.dive&&mag(o)<.6&&!near.some(p=>p!==o&&!!p.def!==!!o.def&&!p.down&&len(p.x-o.x,p.d-o.d)<26),x:S.owner.x,d:S.owner.d,yards:(S.fumbleX-S.contactX)/YD,hits:S.hits.length};S.endT=S.t}}
 function thud(S,b,w){b.thud=S.t;S.dust.push({t:S.t,x:b.x+(b.tx>0?9:-9),d:b.d,n:Math.round(clamp(w*3,5,22))})}
 function collide(S,T,h,nx,nd){
   const R=S.R,rv=(T.vx-R.vx)*nx+(T.vd-R.vd)*nd,mu=R.m*T.m/(R.m+T.m),big=T.style==='big',J=Math.max(12,rv)*mu*(big?1.42:T.style==='strip'?.8:1.02)*(1+(big?.2:.08)*sk(T.k.hp));
