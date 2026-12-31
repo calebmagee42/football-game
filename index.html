@@ -215,7 +215,9 @@ const bell=()=>R()+R()+R()-1.5;
 // the computer picks a power and an angle, allows for the wind, and is a little off
 function coach(){const K=S.kick,w_=windNow();if(K.k==='ko')return plan&&plan.onside?{a:(R()<.5?-1:1)*.3,p:.2+R()*.08}:{a:bell()*.05,p:.93+R()*.07};
   if(K.k==='punt'){const room=(GOAL-60-K.spot.x)/YD;return{a:bell()*.12,p:clamp(room/62,.45,1)*(1+bell()*.07)}}
-  const p=clamp(needs()+.14,.3,1);let a=0;for(let i=0;i<3;i++){const s=atPosts(K.k,p,a,K.spot,w_);a-=Math.atan2(s.lat,POST-K.spot.x)}return{a:a+bell()*.062,p}}
+  const p=clamp(needs()+.14,.3,1);let a=0;for(let i=0;i<3;i++){const s=atPosts(K.k,p,a,K.spot,w_);a-=Math.atan2(s.lat,POST-K.spot.x)}return{a:a+bell()*AIM(K),p}}
+// how far off line the computer's kicker can be. Set so his makes match the NFL by distance: 98% from the 20s, 95% from the 30s, 81% from the 40s, 69% from 50 and out, 95% on extra points
+const AIM=K=>K.k==='xp'?.158:K.yards<30?.108:K.yards<40?.088:K.yards<50?.103:.107;
 function kickNow(a,p){const K=S.kick;if(!K||S.phase!=='ready')return;G.note='';K.aim={a,p:clamp(p,.12,1)};S.pull=null;S.t=0;S.phase='kick';K.from={x:S.kicker.x,d:S.kicker.d};if(K.k!=='ko')engage(S.qb,S.rush,1)}
 function launch(){const K=S.kick,{a,p}=K.aim;K.done=1;S.kickT=S.t;S.qb.ball=0;S.qb.runner=0;S.qb.hitT=-9;for(const T of S.rush)if(!T.down)Object.assign(T,{hit:0,lunge:0,missed:0,grip:0,hitT:-9,ext:1});
   if(S.sim){stash();S.sim=null;S.L.air=1;S.acc=0}if(K.k==='punt'&&S.L)dead();
