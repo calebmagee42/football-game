@@ -62,25 +62,33 @@ function call(form,play,flip){
 // Four coverages cover most NFL snaps: Cover 3 and Cover 1 with one deep safety, Cover 2 and Cover 4 with two.
 // Weights follow recent league rates: about 75% zone and 25% man, a little over half with one deep safety, five rushers on about a third.
 const COVERS={
-  c3:{name:'Cover 3',w:33,blitz:.3,high:1},c1:{name:'Cover 1',w:24,blitz:.45,high:1},c4:{name:'Cover 4',w:25,blitz:.12},c2:{name:'Cover 2',w:18,blitz:.12}};
+  c3:{name:'Cover 3',w:33,blitz:.3,high:1},c1:{name:'Cover 1',w:24,blitz:.45,high:1},c4:{name:'Cover 4',w:25,blitz:.12},c2:{name:'Cover 2',w:18,blitz:.12},
+  c0:{name:'All-Out Blitz',w:0,blitz:1},stop:{name:'Stop the Run',w:0,blitz:0,high:1}};
+// what you can call on defense: the four coverages, two blitzes with cover behind them, everybody, and a loaded box
+const CALLS={c3:{name:'Cover 3',cover:'c3',blitz:false},c2:{name:'Cover 2',cover:'c2',blitz:false},c4:{name:'Cover 4',cover:'c4',blitz:false},man:{name:'Man to Man',cover:'c1',blitz:false},
+  zblitz:{name:'Zone Blitz',cover:'c3',blitz:true},mblitz:{name:'Man Blitz',cover:'c1',blitz:true},all:{name:'All-Out Blitz',cover:'c0',blitz:true},stop:{name:'Stop the Run',cover:'stop',blitz:false}};
 // zones: [up, across, half width, deep]. s is the strong side, w the weak side
 const ZONES={
   c3:{CS:[14,17.5,9,1],CW:[14,-17.5,9,1],FS:[16,0,10,1],N:[8,12.5,8],SS:[8,-12.5,8],M:[10,4.5,6],W:[10,-4.5,6],S:[8,12.5,8]},
   c2:{CS:[5,19,7],CW:[5,-19,7],FS:[16,-12.5,14,1],SS:[16,12.5,14,1],N:[10,9.5,6],M:[11.5,0,6],W:[10,-9.5,6],S:[10,9.5,6]},
   c4:{CS:[13,18.5,8,1],CW:[13,-18.5,8,1],FS:[13,-7,8,1],SS:[13,7,8,1],N:[7,12.5,8],M:[9.5,0,7],W:[7,-11.5,8],S:[7,12.5,8]}};
-function pick(rnd){let t=rnd()*100;for(const k in COVERS){t-=COVERS[k].w;if(t<0)return k}return'c3'}
+ZONES.stop=ZONES.c3;
+// the computer's defense reacts to the down: more two-deep looks when you need a lot, a loaded box when you need a little
+function pick(rnd,to=10,down=1){const W={};for(const k in COVERS)W[k]=COVERS[k].w;if(down>2&&to>=7){W.c4*=1.7;W.c2*=1.6;W.c3*=.8}if(to<=2&&down>1){W.stop=45;W.c1*=1.5;W.c4*=.4;W.c2*=.4}if(down>2&&to>=4&&to<12)W.c0=5;
+  let t=rnd()*Object.values(W).reduce((a,b)=>a+b,0);for(const k in W){t-=W[k];if(t<0)return k}return'c3'}
 // Lines the defense up against what it sees. Extra tight ends or a fullback bring in a third linebacker (S) for the slot corner (N).
 function defend(C,cover,rnd,force){
-  const c=COVERS[cover],heavy=!C.men.H,s=C.s,M=C.men,near=Object.keys(M).filter(k=>'XZHYU'.includes(k)),top=near.filter(k=>M[k].y<0).sort((a,b)=>M[a].y-M[b].y),bot=near.filter(k=>M[k].y>0).sort((a,b)=>M[b].y-M[a].y);
+  const zero=cover==='c0',box=cover==='stop';if(zero)cover='c1';if(box)cover='c3';const c=COVERS[zero?'c0':box?'stop':cover],heavy=!C.men.H,s=C.s,M=C.men,near=Object.keys(M).filter(k=>'XZHYU'.includes(k)),top=near.filter(k=>M[k].y<0).sort((a,b)=>M[a].y-M[b].y),bot=near.filter(k=>M[k].y>0).sort((a,b)=>M[b].y-M[a].y);
   const strong=s>0?bot:top,weak=s>0?top:bot,W=k=>M[k].y,D={},off=cover==='c2'?4.5:cover==='c1'?5:7;
   D.CS={x:off,y:W(strong[0])-s*.6};D.CW={x:off,y:W(weak[0])+s*.6};
   // slot corner over the inside receiver on the side that has the slot; a third linebacker stands over the tight end
   const slot=heavy?'Y':'H',ns=Math.sign(W(slot))||s;
   if(heavy)D.S={x:4.2,y:W('Y')+s*1.2};else D.N={x:4.8,y:W('H')-ns*.8};
-  const rot=c.high,show=rot&&rnd()<.35;                              // about a third of the time a one-deep defense lines up as if it had two
+  const rot=c.high||zero,show=rot&&!box&&!zero&&rnd()<.35;                              // about a third of the time a one-deep defense lines up as if it had two
   const down=heavy?-s:-ns;                                          // the safety who comes down covers the side without the slot corner
   D.FS=rot&&!show?{x:13.5,y:0}:{x:13.5,y:-down*7};D.SS=rot&&!show?{x:7,y:down*9}:{x:12.5,y:down*7};
   D.M={x:5.2,y:(rnd()-.5)*1+(heavy?s*.6:ns*2)};D.W={x:5.2,y:(heavy?-s*4.2:-ns*2.6)+(rnd()-.5)};
+  if(box){D.SS.x=4.6;D.SS.y=down*6.4;D.FS.x=11.5;D.M.x=D.W.x=4.4}
   const blitz=force===undefined?rnd()<c.blitz:force,who=blitz?(rnd()<.5?'M':'W'):null;
   if(cover==='c1'){
     const left=near.filter(k=>k!==strong[0]&&k!==weak[0]);
@@ -92,8 +100,10 @@ function defend(C,cover,rnd,force){
     if(!heavy&&ns!==s&&!'CSCWFSM'.includes(k)&&'NSSW'.includes(k))y=-y;
     if(k==='FS'&&!c.high)y=-down*Math.abs(z[1]);if(k==='SS')y=down*Math.abs(z[1]);if(k==='N')y=ns*Math.abs(z[1]);if(k==='W'&&!heavy)y=-ns*Math.abs(z[1]);if(k==='M'&&cover==='c3')y=(D.M.y<D.W.y?-1:1)*Math.abs(z[1]);if(k==='W'&&cover==='c3')y=(D.W.y<D.M.y?-1:1)*Math.abs(z[1]);
     D[k].zone=[z[0],y,z[2],z[3]||0]}
+  if(zero){                                                                // nobody deep: both linebackers come, and the free safety takes the back
+    const o=who==='W'?'M':'W';delete D[o].zone;delete D[o].man;D[o].rush=1;D[o].x=3.4;D.FS={x:8,y:M.B.y,man:'B'}}
   if(who){D[who].rush=1;D[who].x=3.6;delete D[who].zone;delete D[who].man;if(cover==='c3'){const o=who==='M'?'W':'M';D[o].zone=[9,0,8,0]}}
-  return{cover,name:c.name,blitz:!!who,heavy,men:D}}
+  return{cover:zero?'c0':box?'stop':cover,name:c.name,blitz:!!who,heavy,box,men:D}}
 // ---------- run blocking rules. Each returns who blocks whom: {man, path, lead} ----------
 // line: the five linemen left to right with their spots; dl and lb: the front as it stands
 function blocks(C,off,dl,lb,los,mid){
@@ -128,5 +138,5 @@ function blocks(C,off,dl,lb,los,mid){
   fit(stay.filter(b=>!out.has(b)),T.filter(e=>![...out.values()].some(o=>o.man===e)),-7);rest(stay,backers.slice(1),1);
   return out}
 const lerp=(a,b,t)=>a+(b-a)*t;
-return{FORMS,PLAYS,ROUTE,COVERS,ZONES,call,defend,pick,blocks,isRun,YD}})();
+return{CALLS,FORMS,PLAYS,ROUTE,COVERS,ZONES,call,defend,pick,blocks,isRun,YD}})();
 if(typeof module!=='undefined')module.exports=Book;

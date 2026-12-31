@@ -38,7 +38,10 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 .card{width:min(560px,94%);max-height:96%;overflow:auto;background:#1d1a2e;border:2px solid #c9923a;border-radius:4px;padding:14px 16px;display:grid;gap:10px}
 .card p{margin:0}#size{font-size:13px;opacity:.75}.row{display:flex;flex-wrap:wrap;gap:8px}
 #sheet{position:absolute;inset:0;display:none;gap:8px;padding:max(10px,var(--t,0px)) var(--r,12px) var(--b,12px) var(--l,12px);background:rgba(18,15,28,.9)}
-.calling #sheet{display:flex}.calling .between{visibility:hidden}.open #sheet{visibility:hidden}
+.calling #sheet{display:flex;flex-direction:column}#calls{flex:1;min-height:0;display:flex;gap:8px}
+#sit{flex:none;display:flex;gap:16px;align-items:baseline;white-space:nowrap;line-height:1.2;overflow:hidden}#sit,#plays [data-kick] span{font-family:ui-monospace,Menlo,monospace;font-size:15px}#sit b{font-weight:700;font-size:16px;color:#ffe9b0}#sit .late{color:#ff8a6a}#sit i{font-style:normal;flex:1;text-align:center;color:#ffc452;overflow:hidden;text-overflow:ellipsis}
+.defense #plays{grid-template-columns:repeat(4,minmax(0,1fr))}.defense #forms,.defense #flip{display:none}#plays button:disabled{opacity:.45}
+#forms .hot{border-color:#ffe09a;background:#6b4a14}.calling .between{visibility:hidden}.open #sheet{visibility:hidden}
 #forms,#side{display:flex;flex-direction:column;gap:8px;flex:none}#forms{width:112px}#forms button{flex:1;padding:2px 6px}#side{width:74px}#side button{padding:4px 6px}
 #plays{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:8px}
 #plays button{display:flex;flex-direction:column;padding:4px;min-height:0;background:#24361f;overflow:hidden}#plays button.run{background:#3a2a1c}#plays canvas{flex:1;min-height:0;width:100%;height:0;cursor:pointer;image-rendering:auto}#plays span{flex:none;line-height:1.25;white-space:nowrap}
@@ -49,14 +52,16 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 <canvas id="c" width="1280" height="720" tabindex="0" aria-label="Football play. Space snaps the ball. Arrow keys move the aim and Space throws. W, A, S and D move the quarterback. With a runner, up and down steer him, and holding Space fights through a tackle."></canvas>
 <div class="between"><button id="swap">Change play</button><button id="replay" hidden>Watch replay</button><span class="gap"></span><button id="full" hidden>Full screen</button><button id="more" aria-haspopup="dialog">Menu</button></div>
 <div id="sheet" role="dialog" aria-label="Call a play">
+  <div id="sit"></div><div id="calls">
   <div id="forms" role="group" aria-label="Formation"></div>
   <div id="plays" role="group" aria-label="Play"></div>
   <div id="side"><button id="flip" aria-pressed="false">Flip</button><span class="gap"></span><button id="more2" aria-haspopup="dialog">Menu</button></div>
-</div>
+</div></div>
 <div id="menu" role="dialog" aria-modal="true" aria-label="Menu"><div class="card">
-  <p id="help">Pick a formation, then a play. Yellow lines are routes and orange is the run. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight.</p>
+  <p id="help">Four 3-minute quarters. On offense, pick a formation, then a play. Yellow lines are routes and orange is the run. On defense, pick the call and your team plays it: shaded areas are zones, white lines are man to man and orange is a rusher. For a kick, tap when the line runs between the posts. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight.</p>
   <div class="row" role="group" aria-label="Lighting"><button id="golden_hour" aria-pressed="true">Golden hour</button><button id="night" aria-pressed="false">Night game</button></div>
-  <div class="row"><button id="shut">Back to the game</button></div>
+  <div class="row"><button id="shut">Back to the game</button><button id="anew">Start a new game</button></div>
+  <p id="career"></p>
   <p id="size"></p>
 </div></div>
 </div>
@@ -78,13 +83,14 @@ if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
 }
 </script>
-<script src="sim.js"></script><script src="rig.js"></script><script src="pose.js"></script><script src="line.js"></script><script src="playbook.js"></script>
+<script src="sim.js"></script><script src="rig.js"></script><script src="pose.js"></script><script src="line.js"></script><script src="playbook.js"></script><script src="drive.js"></script>
 <script>
 {
 // ---------- setup ----------
 // The physics works in units of 1/8 yard. On screen a yard is 12.8 px across and 5.76 px deep, because the camera looks down at an angle.
 let VW=640,VH=360;                                                       // the view gets wider on a phone, so the field reaches both edges
-const Z=2,KX=1.6,KD=.72,FY=84,PX=x=>x*KX,PY=d=>FY+d*KD,WORLD=1664,TALL=408,TOP=0,BOT=427,MID=213,GOAL=920,LOS=520,GAIN=600,YD=8;
+const Z=2,KX=1.6,KD=.72,FY=84,PX=x=>M?1664-x*KX:x*KX,PY=d=>FY+d*KD,WORLD=1664,TALL=408,TOP=0,BOT=427,MID=213,GOAL=920,OWN=120,YD=8;
+let LOS=520,GAIN=600,M=0;                                                 // M is 1 when the computer has the ball: it attacks the other way, so the picture (never the physics) is mirrored
 const $=i=>document.getElementById(i),cv=$('c'),stage=$('stage'),SOFT={willReadFrequently:true};let g=cv.getContext('2d');
 const lo=document.createElement('canvas');lo.width=VW;lo.height=VH;const w=lo.getContext('2d',SOFT);   // small pixel art is composed in plain memory and sent to the screen once a frame
 const top_=document.createElement('canvas'),tg=top_.getContext('2d'),HUDH=210;
@@ -119,7 +125,7 @@ let mood='golden_hour',kind='pass',stats={thrown:0,caught:0,td:0,best:0,runs:0};
 const load=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 
 // ---------- pixel lettering ----------
-const F={1:'62227',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71122',8:'75757',9:'75717',0:'75557',A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',':':'02020','-':'00700','+':'02720','!':'22202','/':'11244',' ':'00000'};
+const F={1:'62227',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71122',8:'75757',9:'75717',0:'75557',A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',':':'02020','-':'00700','+':'02720','!':'22202','/':'11244',',':'00024','<':'13731',' ':'00000'};
 const BIG={N:[4,9,13,11,9,9],M:[5,17,27,21,17,17],W:[5,17,17,21,27,17]};
 const cells=ch=>BIG[ch]?BIG[ch].slice(1):[...F[ch]||F[' ']].map(Number),wide=ch=>BIG[ch]?BIG[ch][0]:3;
 const width=(s,k)=>[...s].reduce((n,c)=>n+(wide(c)+1)*k,-k);
@@ -154,22 +160,44 @@ class Man{constructor(row,x,y,role,extra){const[num,m,sp,skin,k]=ROSTER[row],def
   get y(){return this.d}set y(v){this.d=v}get vy(){return this.vd}set vy(v){this.vd=v}get left(){return(this.face<0)!==!!(S&&S.L&&Line.flip(S.L,this))}}
 const man=(...a)=>new Man(...a);
 // what has been called. force is only for tests: it fixes the defense.
-let book={form:'spread',play:'slantflat',flip:false},force=null;
+let book={form:'spread',play:'slantflat',flip:false},force=null,G=Drive.fresh(),plan=null,dcall='c3',auto=false,sets={};
 const ROW={Q:0,X:5,H:6,Z:7,Y:20,U:23,F:22,B:17,CS:12,CW:13,N:14,FS:15,SS:21,M:18,W:19,S:24};
 function reset(){
-  const C=Book.call(book.form,book.play,book.flip),D=Book.defend(C,force&&force.cover||Book.pick(R),R,force?force.blitz:undefined),P={};kind=C.run?'run':'pass';
-  for(const k in C.men){const m=C.men[k];P[k]=man(ROW[k],LOS+m.x*YD,MID+m.y*YD,k==='Q'?'qb':k==='B'||k==='F'?'rb':'wr',{id:k,job:m.job,wait:m.wait||0,leg:0,route:m.route&&m.route.map(q=>({x:LOS+q.x*YD,y:MID+q.y*YD})),te:k==='Y'||k==='U'})}
+  LOS=G.los;GAIN=G.gain;M=G.poss;const cpu=M||auto,call=cpu&&plan&&plan.form?plan:book,kick=plan&&plan.kick||'';
+  const C=kick?Book.call('tight','curlflat',false):Book.call(call.form,call.play,call.flip),pick=()=>Book.defend(C,force&&force.cover||(kick?'stop':Book.pick(R,(GAIN-LOS)/YD,G.down)),R,force?force.blitz:kick?false:undefined),mine=Book.CALLS[dcall],D=M&&!kick?sets[dcall]&&sets[dcall].C===C.play+C.form+C.flip?sets[dcall].D:Book.defend(C,mine.cover,R,mine.blitz):pick(),P={};kind=C.run?'run':'pass';
+  for(const k in C.men){const m=C.men[k];P[k]=man(ROW[k],LOS+m.x*YD,MID+m.y*YD,k==='Q'?'qb':k==='B'||k==='F'?'rb':'wr',{id:k,job:m.job,wait:m.wait||0,leg:0,route:m.route&&m.route.map(q=>({x:Math.min(LOS+q.x*YD,GOAL+68),y:MID+q.y*YD})),te:k==='Y'||k==='U'})}
   if(D.blitz&&C.men.B.name==='check'){P.B.job='block';P.B.route=null}                       // check release: he only goes out if nobody blitzes
   const wr=['X','H','Y','U','Z'].filter(k=>P[k]).map(k=>P[k]),backs=[P.B,P.F].filter(Boolean),tight=s=>['Y','U'].some(k=>P[k]&&(P[k].d-MID)*s>0&&Math.abs(P[k].d-MID)<70);
   const ol=[-38,-19,0,19,38].map((y,i)=>man([1,2,3,4,16][i],LOS-12,MID+y,'ol'));
   const dl=[tight(-1)?-46:-32,C.s>0?-9:-13,C.s>0?13:9,tight(1)?46:32].map((y,i)=>man(8+i,LOS+13,MID+y+R()*4-2,'dl',{rush:1}));
-  for(const k in D.men){const m=D.men[k];P[k]=man(ROW[k],LOS+m.x*YD,MID+m.y*YD,'MWS'.includes(k)?'lb':'FSSS'.includes(k)&&k!=='S'?'fs':'db',{id:k,rush:m.rush||0,cov:m.man?P[m.man]:null,zone:m.zone?{x:LOS+m.zone[0]*YD,y:MID+m.zone[1]*YD,r:m.zone[2]*YD,deep:m.zone[3]}:null,box:m.x<9&&k==='SS'})}
+  for(const k in D.men){const m=D.men[k];P[k]=man(ROW[k],Math.min(LOS+m.x*YD,GOAL+66),MID+m.y*YD,'MWS'.includes(k)?'lb':'FSSS'.includes(k)&&k!=='S'?'fs':'db',{id:k,rush:m.rush||0,cov:m.man?P[m.man]:null,zone:m.zone?{x:Math.min(LOS+m.zone[0]*YD,GOAL+(m.zone[3]?50:36)),y:MID+m.zone[1]*YD,r:m.zone[2]*YD,deep:m.zone[3]}:null,box:m.x<9&&k==='SS'})}
   const lb=['M','W','S'].filter(k=>P[k]).map(k=>P[k]),db=['CS','N','CW','FS','SS'].filter(k=>P[k]).map(k=>P[k]),qb=P.Q,rb=P.B;
-  for(const p of lb)p.read=p.rush?.12:({counter:1.1,draw:.9}[C.run]||.74)-.12*sk(p.k.pu);
+  for(const p of lb)p.read=p.rush?.12:({counter:1.1,draw:.9}[C.run]||.74)-.12*sk(p.k.pu)-(D.box?.2:0);
   const refs=[['top sideline',LOS+6,TOP-9],['bottom sideline',LOS+6,BOT+7],['referee',LOS-112,MID+46],['back judge',LOS+176,MID+8]].map(([who,x,d],i)=>{const p=man(0,x,d,'ref',{who,ref:1,num:'',m:190,skin:1+(i*3+1)%4,eye:.6+.4*R(),home:x,crew:i===2});p.face=who==='back judge'?-1:1;return p});
   qb.ball=1;const all=[qb,...backs,...ol,...wr,...dl,...lb,...db];for(const p of all)p.y0=p.d;
-  S={C,D,P,kind,phase:'ready',t:0,qb,rb,wr,ol,dl,lb,db,refs,rush:[...dl,...lb.filter(p=>p.rush)],routes:[...wr,...backs].filter(p=>p.job==='route'),L:null,popT:0,all,ball:null,runner:null,aim:null,cam:S?S.cam:PX(LOS)-200,cy:S?S.cy:30,go:null,wind:null,took:0,open:{},trail:[],dust:[],flash:[],cheer:0,shake:0,over:0,msg:'',sub:'',steer:0,lane:null,mine:0,plant:-9,fresh:1,dug:-9,burst:-9,pose:0,sim:null,acc:0,seenDust:0,seenHits:0,tape:[],tick:0,replay:null,fight:0};
+  S={C,D,P,kind,phase:'ready',t:0,qb,rb,wr,ol,dl,lb,db,refs,rush:[...dl,...lb.filter(p=>p.rush)],routes:[...wr,...backs].filter(p=>p.job==='route'),L:null,popT:0,all,ball:null,runner:null,aim:null,cam:S&&S.m===M?S.cam:M?PX(LOS)+200-VW:PX(LOS)-200,m:M,kick:null,hike:1.3+R()*.7,think:0,look:0,cy:S?S.cy:30,go:null,wind:null,took:0,open:{},trail:[],dust:[],flash:[],cheer:0,shake:0,over:0,msg:'',sub:'',steer:0,lane:null,mine:0,plant:-9,fresh:1,dug:-9,burst:-9,pose:0,sim:null,acc:0,seenDust:0,seenHits:0,tape:[],tick:0,replay:null,fight:0};
+  if(kick)special(kick);
 }
+// kicks: everybody tight to the line, a holder and a kicker, or a punter deep
+function special(k){const P=S.P,punt=k==='punt',put=(p,x,d)=>{if(p){p.x=x;p.d=p.y0=d}};S.kick={k,t:0,yards:Drive.kickYards(G),sway:R()*6,aim:null};S.routes=[];S.kind='kick';
+  for(const q of['X','Z','Y','U'])P[q].job='block';P.B.job='kick';put(P.X,LOS-14,MID-(punt?150:78));put(P.Z,LOS-14,MID+(punt?150:78));put(S.qb,Math.max(LOS-(punt?112:56),OWN-64),MID);
+  if(punt)put(P.B,LOS-60,MID+22);else put(P.B,S.qb.x-26,MID+17);
+  put(P.CS,LOS+(punt?22:15),MID+(punt?152:88));put(P.CW,LOS+(punt?22:15),MID-(punt?152:88));for(const q of['FS','SS'])if(P[q])put(P[q],Math.min(LOS+(punt?q==='FS'?330:90:52),GOAL+40),MID+(q==='FS'?0:20));
+  S.kicker=punt?S.qb:P.B;for(const p of S.lb)p.rush=0;S.rush=[...S.dl]}
+function swing(){const K=S.kick;return K.aim!==null?K.aim:Math.sin(K.sway+K.t*2.6)*.22}
+function boot(a){                                                     // the direction is where the line was when you tapped; a good kicker hits it cleanly
+  const K=S.kick,q=S.kicker,n=()=>R()+R()+R()-1.5;K.done=1;S.kickT=S.t;S.qb.ball=0;for(const T of S.rush)if(!T.down)Object.assign(T,{hit:0,lunge:0,missed:0,grip:0,hitT:-9,ext:1});
+  if(S.sim){S.sim=null;S.L.air=1;S.acc=0}S.qb.runner=0;S.qb.hitT=-9;const from={x:K.k==='punt'?q.x+8:S.qb.x+8,y:MID};
+  if(K.k==='punt'){let x=Math.min(LOS+(43+n()*9)*YD,1010),y=clamp(MID+n()*190,16,BOT-16);K.x=x;S.ball={from,to:{x,y},x:from.x,y:from.y,z:14,z0:14,z1:3,t:0,dur:1.9+(x-from.x)/420,arc:88}}
+  else{const post=GOAL+80,reach=(58+n()*2)*YD,dx=post-from.x,far=reach>=dx,x=far?post+44:from.x+reach,aim=a+n()*.012;K.lat=Math.tan(aim)*dx;K.good=far&&Math.abs(K.lat)<24;K.short=!far;
+    S.ball={from,to:{x,y:MID+Math.tan(aim)*(x-from.x)},x:from.x,y:from.y,z:3,z0:3,z1:far?22:3,t:0,dur:.5+(x-from.x)/235,arc:46+dx*.09}}
+  S.phase='air'}
+function kicked(){const K=S.kick,b=S.ball;b.dead=1;let c;
+  if(K.k==='punt'){const tb=K.x>=GOAL,n=Math.round((Math.min(K.x,GOAL)-LOS)/YD);c={msg:n+' YARD PUNT',sub:tb?'INTO THE END ZONE: BALL AT THE 20':'DOWNED ON THE SPOT',punt:1,x:K.x,y:n};b.z=2}
+  else{const w=K.k==='xp'?'EXTRA POINT':K.yards+' YARD FIELD GOAL';c=K.good?{msg:K.k==='xp'?'GOOD!':'IT IS GOOD!',sub:w,good:1,x:LOS,y:0}:{msg:'NO GOOD',sub:w+(K.short?': SHORT':': WIDE '+((K.lat<0)!==!!M?'LEFT':'RIGHT')),miss:1,x:LOS,y:0}}
+  ended(c)}
+// a play that is over without a runner: the rules get it straight away
+function ended(c){dead();S.call=c;S.msg=c.msg;S.phase='over';S.over=0;S.told=1;S.end=Drive.apply(G,c);S.sub=c.sub;S.cheer=Math.max(S.cheer,(c.good||c.lost)?(c.lost?1-M:M)?0:2:0);$('say').textContent=c.msg+'. '+c.sub+'. '+S.end}
 // ---------- the jobs the call hands out ----------
 function jobs(){const C=S.C,P=S.P;
   if(C.run)return Book.blocks(C,{ol:S.ol,Y:P.Y,U:P.U,F:P.F},S.dl,S.lb,LOS,MID);
@@ -186,15 +214,16 @@ function draws(){if(S.C.run!=='draw'||S.phase!=='live'||S.t<.62||gripped()||S.qb
 const defense=()=>[...S.dl,...S.lb,...S.db],dead=()=>{if(S.L&&!S.L.dead)Line.stop(S.L)},fouls=()=>[...(S.sim?S.sim.fouls:[]),...(S.L?S.L.fouls:[])],thrownFlags=()=>fouls().filter(f=>f.seen),holding=()=>S.L&&S.L.flags[0];
 function go(p,x,y,speed,dt){
   if(p.down)return;const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy),k=d>2?speed*Math.min(1,d/8)/d:0,a=Math.min(1,dt*7);
-  p.vx+=(dx*k-p.vx)*a;p.vy+=(dy*k-p.vy)*a;p.x+=p.vx*dt;p.y=clamp(p.y+p.vy*dt,TOP-(p.ref?12:4),BOT+(p.ref?12:4));
+  p.vx+=(dx*k-p.vx)*a;p.vy+=(dy*k-p.vy)*a;p.x=p.ref?p.x+p.vx*dt:Math.min(p.x+p.vx*dt,GOAL+78);p.y=clamp(p.y+p.vy*dt,TOP-(p.ref?12:4),BOT+(p.ref?12:4));
   const v=Math.hypot(p.vx,p.vy);p.phase=(p.phase+v*dt/5)%8;if(Math.abs(p.vx)>12)p.face=p.vx<0?-1:1;
   p.tx+=(clamp(p.vx/600,-.12,.12)-p.tx)*a;p.td+=(0-p.td)*a;p.wx=p.wd=0;
 }
 // a receiver who has read the throw: he has to turn his running speed toward the ball, so a badly placed one can beat him
 function track_(p,to,dt){const left=Math.max(.05,S.ball.dur*(1-S.ball.t)),vx=(to.x-p.x)/left,vd=(to.y-p.y)/left,v=Math.hypot(vx,vd)||1,k=Math.min(1,p.top*1.03/v),x=vx*k-p.vx,d=vd*k-p.vd,l=Math.hypot(x,d)||1,a=Math.min(1,250*dt/l),X=p.vx+x*a,D=p.vd+d*a;p.vx=X;p.vd=D;p.x+=X*dt;p.y+=D*dt;p.phase=(p.phase+Math.hypot(X,D)*dt/5)%8;if(Math.abs(X)>12)p.face=X<0?-1:1;const e=Math.min(1,dt*7);p.tx+=(clamp(X/600,-.12,.12)-p.tx)*e;p.td-=p.td*e}
-function say(m,sub){dead();if(holding())sub+=': HOLDING DECLINED';S.msg=m;S.sub=sub;S.phase='over';S.over=0;S.told=1;$('say').textContent=m+'. '+sub}
+function say(m,sub,c){if(holding())sub+=': HOLDING DECLINED';ended({msg:m,sub,x:LOS,y:0,stop:1,...c})}
 function snap(){if(S.phase!=='ready')return;S.t=0;
-  if(S.kind==='run')stats.runs=(stats.runs||0)+1;
+  if(S.kick){S.kick.aim=S.kick.k==='punt'?0:M||auto?(R()+R()+R()+R()-2)*.082:swing();S.phase='kick';engage(S.qb,S.rush,1);return}
+  if(!M&&S.kind==='run')stats.runs=(stats.runs||0)+1;
   if(S.kind==='pass'||S.C.run==='draw'){S.phase='live';engage(S.qb,S.rush,1)}
   else{S.phase='run';S.runner=S.rb;S.steer=0;engage(S.rb,defense(),0);S.rb.ball=0;S.qb.ball=1}}
 const gripped=()=>S.sim&&!S.sim.result&&S.sim.tacklers.some(T=>T.grip>0);
@@ -212,7 +241,7 @@ function release(hit){
   const q=S.qb,a=S.wind,d=Math.hypot(a.x-q.x,a.y-q.y),g=()=>Math.sqrt(-2*Math.log(1-R()*.999))*Math.cos(6.283*R()),e=spread(d)*(hit?3.2:1),k=hit?.55:1;S.wind=null;
   const to={x:clamp(q.x+(a.x-q.x)*k+g()*e*1.15,q.x+8,1010),y:q.y+(a.y-q.y)*k+g()*e},from={x:q.x+7,y:q.y},D=dist(from,to);
   if(S.sim){for(const T of S.rush)if(!T.down)Object.assign(T,{hit:0,lunge:0,missed:0,grip:0,hitT:-9,ext:1});S.sim=null;S.L.air=1;S.acc=0}q.runner=0;q.ball=0;q.hitT=-9;S.go=null;
-  S.ball={from,to,x:from.x,y:from.y,z:21,t:0,dur:.2+D/(zip(q)*(hit?.6:1)),arc:4+D*D*.00042+D*.03,hit};S.phase='air';S.pose=Math.min(S.pose,.3);stats.thrown++;
+  S.ball={from,to,x:from.x,y:from.y,z:21,t:0,dur:.2+D/(zip(q)*(hit?.6:1)),arc:4+D*D*.00042+D*.03,hit};S.phase='air';S.pose=Math.min(S.pose,.3);if(!M)stats.thrown++;
   S.target=(S.routes.length?S.routes:S.wr).reduce((b,c)=>dist(b,a)+dist(b,to)*.5<dist(c,a)+dist(c,to)*.5?b:c)}
 // where he wants to go: the spot you tapped, or a small slide away from a rusher he feels coming
 function pocket(dt){
@@ -239,48 +268,55 @@ function engage(r,tacklers,pocket){
   if(S.L)Line.turn(S.L,o);else S.L=Line.attach(o,seed);
   S.L.refs=S.sim.refs;
   S.acc=0;S.seenDust=S.seenHits=0}
-function catchIt(r){stats.caught++;S.runner=r;S.phase='run';S.steer=0;S.cheer=.8;S.ball=null;engage(r,defense(),0);
+function catchIt(r){if(!M)stats.caught++;S.runner=r;S.phase='run';S.steer=0;S.cheer=.8;S.ball=null;engage(r,defense(),0);
   for(let i=0;i<14;i++)S.dust.push({x:PX(r.x),y:PY(r.y)-14,vx:(R()-.5)*70,vy:-R()*50,life:.6,hot:1})}
 // The ball comes down where the throw put it. Whoever gets his hands there first decides the play; nothing is rolled here.
 function land(){
+  if(S.kick)return kicked();
   const B=S.ball,to=B.to,r=S.target,d=dist(r,to),D=[...S.lb,...S.db].filter(p=>!p.down).sort((a,b)=>dist(a,to)-dist(b,to))[0],dd=dist(D,to),mine=d-3*sk(r.hn),his=dd-2.5*sk(D.cv)+3.5,out=to.y<TOP||to.y>BOT||to.x>GOAL+78;
   const hard=clamp((zip(S.qb)/YD-26)/4,0,1)*Math.max(0,1-B.dur/.55)*3;                             // a bullet from close range is harder to hold
   const tight=Math.max(0,11-dd)*(.95+.25*sk(D.cv)-.25*sk(r.hn));                                       // hands and a shoulder in the way: a contested catch needs a better ball
   S.gap=dd;B.z=2;B.dead=1;
   if(out)return say('INCOMPLETE','OUT OF BOUNDS');
   if(mine+hard+tight<13.5&&mine<his+1.5&&!r.down)return catchIt(r);
-  if(his<8.5&&his<mine-4&&!B.hit||his<6&&his<mine-7){D.ball=1;S.ball=null;return say('INTERCEPTED',B.hit?'HE WAS HIT AS HE THREW':'THE DEFENSE GOT THERE FIRST')}
+  if(his<8.5&&his<mine-4&&!B.hit||his<6&&his<mine-7){D.ball=1;S.ball=null;return say('INTERCEPTED',B.hit?'HE WAS HIT AS HE THREW':M?'YOUR DEFENSE GOT THERE FIRST':'THE DEFENSE GOT THERE FIRST',{lost:1,int:1,x:to.x})}
   say('INCOMPLETE',B.hit?'HE WAS HIT AS HE THREW':his<15&&mine<17?'BROKEN UP BY THE DEFENSE':d<26?'JUST OUT OF REACH':'NOBODY WAS THERE')
 }
 function gained(x){return Math.round((x-LOS)/YD)}
 const yards=y=>(y<0?'':'+')+y+(Math.abs(y)===1?' YARD':' YARDS');
 function confetti(){S.cheer=5;for(let i=0;i<90;i++)S.dust.push({x:PX(S.runner.x)+(R()-.5)*220,y:S.cy+30+R()*70,vx:(R()-.5)*40,vy:12+R()*30,life:3.5,col:['#ffe09a','#f2b632','#ff7a4a','#fff1d6'][i%4],hot:i%2})}
 // the referee's ruling. Late flags can still arrive for a moment after the whistle, so this is asked again until the dust settles.
+// x is where the ball goes, and the words say the rest. Drive.apply turns it into downs and points.
 function ruling(){
-  const m=S.sim,r=m.result,sack=m.pocket&&r.x<LOS,hold=holding(),df=m.flags.find(f=>f.on==='defense'),of=m.flags.find(f=>f.on==='offense'),lost=r.kind==='fumble'&&r.by==='defense';
+  const m=S.sim,r=m.result,sack=m.pocket&&r.x<LOS,hold=holding(),df=m.flags.find(f=>f.on==='defense'),of=m.flags.find(f=>f.on==='offense'),lost=r.kind==='fumble'&&r.by==='defense',back=(x,n)=>Drive.half(x,n),THEY=M?'THEY':'YOU',tr=G.try;
   const N={mask:'FACE MASK',collar:'HORSE COLLAR',head:'HELMET HIT',hip:'HIP-DROP TACKLE',late:'LATE HIT',stiff:'FACE MASK ON THE RUNNER'},score=r.kind==='score'||r.kind==='fumble'&&!lost&&r.x>=GOAL;
-  let x=Math.min(r.x,GOAL);const plus=Math.round(Math.min(15,(GOAL-Math.max(x,sack?LOS:0))/YD/2)),y=gained(x);
-  if(df&&(of||hold))return{msg:'REPLAY THE DOWN',sub:'FLAGS ON BOTH TEAMS',y:0};
-  if(hold){const w='HOLDING ON '+hold.b.num;if(score)return{msg:'NO TOUCHDOWN',sub:w+': 10 YARDS BACK',y:-10};
-    if(!lost&&!sack&&y>0)return{msg:'-10 YARDS',sub:w+': REPLAY THE DOWN',y:-10}}
+  let x=clamp(r.x,40,GOAL);const plus=Math.round(Math.min(15,(GOAL-Math.max(x,sack?LOS:0))/YD/2)),y=gained(x),out=o=>({x,y,...o});
+  if(df&&(of||hold))return out({msg:'REPLAY THE DOWN',sub:'FLAGS ON BOTH TEAMS',x:LOS,y:0,replay:1});
+  if(hold){const w='HOLDING ON '+shown(hold.b),o={x:back(LOS,10),y:-10,replay:1};if(score)return out({msg:'NO TOUCHDOWN',sub:w+': 10 YARDS BACK',...o});
+    if(!lost&&!sack&&y>0)return out({msg:'-10 YARDS',sub:w+': REPLAY THE DOWN',...o})}
   const extra=hold?': HOLDING DECLINED':'';
-  if(score)return of?{msg:'NO TOUCHDOWN',sub:N[of.k]+': 15 YARDS BACK',y:35}:{msg:'TOUCHDOWN!',sub:df?N[df.k]+' DECLINED':'50 YARDS TO THE HOUSE',y:50,td:1};
-  if(df){const t=(sack?0:y)+plus;return{msg:lost?'FUMBLE WIPED OUT':yards(t),sub:N[df.k]+(lost?': YOU KEEP THE BALL':': 15 YARDS AND FIRST DOWN').replace('15',plus),y:t,first:1}}
-  if(lost)return{msg:'FUMBLE!',sub:of?N[of.k]+' DECLINED: DEFENSE BALL':r.out?'OUT OF THE END ZONE: DEFENSE BALL':'THE DEFENSE FALLS ON IT',y};
-  if(of)return{msg:yards(y-15),sub:N[of.k]+': 15 YARDS BACK',y:y-15};
-  if(r.kind==='fumble')return{msg:'FUMBLE!',sub:'YOU GOT IT BACK: '+yards(y)+(x>=GAIN?' AND FIRST DOWN':''),y,first:x>=GAIN};
-  if(sack)return{msg:'SACKED',sub:yards(y)+(extra||': THROW IT OR GET MOVING'),y};
-  return{msg:yards(y),sub:x>=GAIN?'FIRST DOWN!':r.kind==='stopped'?'HELD UP: SHORT OF THE FIRST DOWN':r.kind==='out'?'OUT OF BOUNDS: SHORT OF THE FIRST':'SHORT OF THE FIRST DOWN',y,first:x>=GAIN}
+  if(score)return of?out({msg:'NO TOUCHDOWN',sub:N[of.k]+': 15 YARDS BACK',x:back(GOAL,15),y:gained(back(GOAL,15)),stop:1,replay:tr}):out({msg:tr?'IT IS GOOD!':'TOUCHDOWN!',sub:tr?'TWO POINTS':df?N[df.k]+' DECLINED':(M?'THEY SCORE FROM ':'')+Math.max(1,gained(GOAL))+' YARD'+(gained(GOAL)>1?'S':'')+(M?'':gained(GOAL)>39?' TO THE HOUSE':' FOR THE SCORE'),y:gained(GOAL),td:1});
+  if(df){const X=Math.min(GOAL-4,(sack?LOS:x)+plus*YD),t=gained(X);return out({msg:lost?'FUMBLE WIPED OUT':yards(t),sub:N[df.k]+(lost?': '+THEY+' KEEP THE BALL':tr?': TRY AGAIN':': '+plus+' YARDS AND FIRST DOWN'),x:X,y:t,first:1,stop:1,replay:tr})}
+  if(lost)return out({msg:'FUMBLE!',sub:of?N[of.k]+' DECLINED':r.out?'OUT OF THE END ZONE: '+(M?'YOUR BALL':'THEIR BALL'):M?'YOUR DEFENSE FALLS ON IT':'THE DEFENSE FALLS ON IT',lost:1});
+  if(x<OWN&&!tr)return out({msg:'SAFETY',sub:'TWO POINTS FOR '+(M?'YOU':'THE CPU'),safety:1});
+  const need=x>=GAIN,stop=r.kind==='out'||!!hold;
+  if(of)return out({msg:yards(gained(back(x,15))),sub:N[of.k]+': 15 YARDS BACK, REPLAY THE DOWN',x:back(x,15),y:gained(back(x,15)),replay:1});
+  if(tr)return out({msg:'NO GOOD',sub:'STOPPED SHORT'});
+  if(r.kind==='fumble')return out({msg:'FUMBLE!',sub:THEY+' GOT IT BACK: '+yards(y)+(need?' AND FIRST DOWN':''),first:need,stop});
+  if(sack)return out({msg:'SACKED',sub:yards(y)+extra,stop,sack:1});
+  const left=Math.max(0,(GAIN-x)/YD),l=left<.5?'INCHES':Math.max(1,Math.round(left));
+  return out({msg:yards(y),sub:(r.kind==='out'?'OUT OF BOUNDS':r.kind==='stopped'?'HELD UP':'')+(need?(stop?': ':r.kind==='stopped'?': ':'')+'FIRST DOWN'+(M?'':'!'):(r.kind==='out'||r.kind==='stopped'?': ':'')+l+' TO GO'),first:need,stop})
 }
-function whistle(){dead();S.phase='over';S.over=0;S.aim=null;S.call=ruling();S.told=0;S.msg=S.call.msg;S.sub=S.call.sub;if(S.call.td)confetti();else if(S.call.first)S.cheer=1.5;
+function whistle(){dead();S.phase='over';S.over=0;S.aim=null;S.call=ruling();S.told=0;S.msg=S.call.msg;S.sub=S.call.sub;S.cheer=0;if(S.call.td){if(!M)confetti()}else if(M?S.call.lost||S.call.sack||S.call.safety:S.call.first)S.cheer=2;
   const r=S.sim.result;if(r.kind==='stopped'){S.sim.R.down=1;S.sim.R.touch=S.sim.t;S.sim.spot=r.x;S.sim.spotD=r.d}S.sim.R.want=r.kind==='score'?26:0;S.sim.R.wantD=0}
 function settle(real){                                             // after the whistle
   if(S.told||!S.sim)return;const c=S.call=ruling();S.msg=c.msg;S.sub=c.sub;
-  if(S.over>1){S.told=1;if(c.td)stats.td++;stats.best=Math.max(stats.best,c.y);$('say').textContent=c.msg+'. '+c.sub}}
+  if(S.over>1){S.told=1;if(!M){if(c.td&&!G.try)stats.td++;if(!c.replay&&!c.lost)stats.best=Math.max(stats.best,c.y)}S.end=Drive.apply(G,c);$('say').textContent=c.msg+'. '+c.sub+'. '+S.end}}
 function physics(dt){
   const m=S.sim,near=m.contact&&m.t-m.contact<.09;S.acc+=dt*(near&&!calm?.35:1);
   while(S.acc>=Sim.DT){S.acc-=Sim.DT;Line.step(S.L,0,(S.fight||S.burst>S.t)&&gripped()?1:0);if(m.ball&&!S.popT)S.popT=S.t;
-    if(S.phase==='run'&&!m.result&&!m.ball){S.prog=gripped()?Math.max(S.prog===undefined?-1e9:S.prog,m.R.x):undefined;if(S.prog!==undefined&&m.R.x<S.prog-28){m.result={kind:'stopped',x:S.prog,d:m.R.d,hits:m.hits.length};m.endT=m.t}}   // driven back in a tackler's arms: forward progress is where it stopped
+    if((S.phase==='run'||S.phase==='live')&&!m.result&&!m.ball){S.prog=gripped()?Math.max(S.prog===undefined?-1e9:S.prog,m.R.x):undefined;if(S.phase==='run'&&S.prog!==undefined&&m.R.x<S.prog-28){m.result={kind:'stopped',x:S.prog,d:m.R.d,hits:m.hits.length};m.endT=m.t}
+      if(!m.result&&m.R.x<42){m.result={kind:'out',x:41,d:m.R.d,hits:m.hits.length};m.endT=m.t}}   // driven back in a tackler's arms: forward progress is where it stopped
     if(m.result&&S.phase!=='over')whistle()}
   for(const f of fouls())if(f.gt===undefined)f.gt=S.t;for(const h of m.hits)if(h.gt===undefined)h.gt=S.t;
   for(;S.seenDust<m.dust.length;S.seenDust++){const q=m.dust[S.seenDust];for(let i=0;i<q.n;i++)S.dust.push({x:PX(q.x)+(R()-.5)*16,y:PY(q.d),vx:(R()-.5)*55,vy:-R()*38,life:.6})}
@@ -292,8 +328,8 @@ function coverage(p,dt,air,to){
   if(seen&&(p.cov===S.target||dist(p,to)<(deep?190:p.zone?100:70)))return go(p,to.x+3,to.y,p.top*.98,dt);
   if(loose()&&S.t>1&&(lb||p.zone&&!deep&&dist(p,S.qb)<110)){const q=S.qb;go(p,Math.max(LOS+8,q.x+22),q.d+q.vd*.45,p.top*.95,dt);p.face=-1;return}
   // run or pass? He has to see it first, and a good fake holds him longer
-  const f=S.C.fake,keys=f?(lb?.72:p.box?.5:deep?.16:.08)-.16*sk(p.cv):lb?.16:.05;
-  if(S.t<keys){go(p,f&&(lb||p.box)?p.x-20:p.x,f&&lb?p.y+f*12:p.y,f?34:0,dt);p.face=-1;return}
+  const f=S.C.fake,keys=f?(lb?.72:p.box?.5:deep?.16:.08)-.16*sk(p.cv):S.D.box&&(lb||p.id==='SS')?.5:lb?.16:.05;
+  if(S.t<keys){go(p,(f||S.D.box)&&(lb||p.box)?p.x-20:p.x,f&&lb?p.y+f*12:p.y,f||S.D.box&&lb?34:0,dt);p.face=-1;return}
   let c=p.cov,z=p.zone;
   if(c&&c.job!=='route'){c=null;z={x:LOS+66,y:MID+(p.id==='SS'?1:-1)*20,r:52}}                                  // his man stayed in to block: he robs the middle
   if(c){
@@ -312,11 +348,16 @@ function coverage(p,dt,air,to){
 function update(real){
   if(S.replay)return roll(real);
   const dt=real;S.t+=dt;S.pose-=dt;S.cheer=Math.max(0,S.cheer-real);S.shake=Math.max(0,S.shake-real);
+  tock(real);if(M||auto)cpu(dt);
   let live=S.phase==='live',air=S.phase==='air',run=S.phase==='run',to=S.ball&&S.ball.to,r=S.runner;for(const p of S.all)if(p.hands>0)p.hands-=dt;
+  if(S.kick&&(S.phase==='kick'||air)){const K=S.kick,q=S.kicker;K.t+=dt;                                          // the kicker's two steps, then the ball is gone
+    if(S.phase==='kick'){const T=K.k==='punt'?1.25:.95;if(K.k!=='punt'&&S.t>.45)go(q,S.qb.x+2,MID+5,62,dt);if(S.t>T&&!S.sim.result)boot(K.aim)}else if(q!==S.qb)go(q,q.x,q.d,0,dt);
+    for(const p of[...S.lb,...S.db])if(K.k==='punt'&&S.ball)go(p,p.id==='FS'?S.ball.to.x:p.x-14,p.id==='FS'?S.ball.to.y:p.d,p.top*.8,dt)}
+  else if(S.kick&&S.phase==='ready')S.kick.t+=dt;
   if(live||air||run){
     if(air){S.acc+=dt;while(S.acc>=Sim.DT){S.acc-=Sim.DT;Line.step(S.L)}for(const f of fouls())if(f.gt===undefined)f.gt=S.t}   // the line keeps working while the ball is up
     if(live){dropback();release3();draws();if(S.phase==='run')live=0,run=1}
-    if(!S.sim||S.sim.R!==S.qb){const m=S.qb.ball&&S.kind==='run'&&!S.C.f.gun;go(S.qb,m?LOS-36:S.qb.x,m?MID+Math.sign(S.C.aim)*6:S.qb.y,m?52:0,dt)}else if(live)pocket(dt);
+    if(S.kick);else if(!S.sim||S.sim.R!==S.qb){const m=S.qb.ball&&S.kind==='run'&&!S.C.f.gun;go(S.qb,m?LOS-36:S.qb.x,m?MID+Math.sign(S.C.aim)*6:S.qb.y,m?52:0,dt)}else if(live)pocket(dt);
     if(S.wind){S.wind.t+=dt;if(gripped()||S.qb.down){if(S.wind.t>S.wind.need*.55&&!S.qb.down&&S.sim&&!S.sim.ball)release(1);else S.wind=null}else if(S.wind.t>=S.wind.need)release(0)}
     if(S.qb.ball&&S.kind==='run'&&S.phase==='run'&&(S.rb.x>S.qb.x-3||dist(S.rb,S.qb)<11||S.C.run==='draw')){S.qb.ball=0;S.rb.ball=1}                          // the handoff
     if(S.phase==='air'&&!air||S.phase==='run'&&!run){live=0;air=S.phase==='air';run=!air;to=S.ball&&S.ball.to}
@@ -328,7 +369,7 @@ function update(real){
       const c=p.route[p.leg];if(dist(p,c)<9&&p.leg<p.route.length-1)p.leg++;go(p,p.route[p.leg].x,p.route[p.leg].y,p.top*.93,dt)
     }
     if(live)for(const p of S.routes){const n=Math.min(...[...S.db,...S.lb].map(q=>dist(q,p)));S.open[p.num]=n>24&&p.x>LOS+(p.role==='rb'?-40:12)&&S.t>p.wait+.3?(S.open[p.num]||0)+dt:0}
-    if(!run)for(const p of[...S.lb,...S.db])if(!p.rush)coverage(p,dt,air,to);
+    if(!run&&!S.kick)for(const p of[...S.lb,...S.db])if(!p.rush)coverage(p,dt,air,to);
   }
   if(run&&S.sim){const R_=S.sim.R,behind=S.kind==='run'&&R_.x<LOS+10&&!S.mine&&!S.steer&&R_===S.rb;
     let st=S.steer;if(st)S.lane=null;else if(S.lane!==null){const o=S.lane-R_.d;if(Math.abs(o)<3)S.lane=null;else st=clamp(o/13,-1,1)}   // a swipe picks a lane: he cuts to it, then turns back upfield by himself
@@ -336,14 +377,14 @@ function update(real){
     const a=S.t-S.plant,cutting=st&&a<9,dig=cutting&&a<DIG,push=cutting&&!dig&&a<DIG+.42,quick=(1+.15*sk(R_.k.el||70))*(1-clamp((R_.m-215)/500,-.05,.2))*(.6+.4*S.fresh);
     S.sim.drive=dig?620:cutting?push?900*quick:420:0;
     const how=S.C.run,since=S.t-(S.t0||0),dir=Math.sign(S.C.aim),fakeStep=behind&&how==='counter'&&since<.34,press=how==='reach'?.8:how==='power'?.6:how==='counter'?.95:.3;
-    R_.want=R_.top*(dig?.38:push?.55:1-.36*Math.abs(st))*(S.kind==='run'&&R_===S.rb&&R_.x<LOS-14?fakeStep?.3:PACE[how]:1);
+    R_.want=R_.top*.95*(dig?.38:push?.55:1-.36*Math.abs(st))*(S.kind==='run'&&R_===S.rb&&R_.x<LOS-14?fakeStep?.3:PACE[how]:1);
     R_.wantD=fakeStep?-dir*40:behind&&since>.12?clamp(((since<press?MID+S.C.aim*YD:Line.read(S.L))-R_.d)*5,how==='reach'?-64:-46,how==='reach'?64:46):st*R_.top*(dig?.25:push?1.4*quick:.95);                               // left alone, he finds the gap himself until he is through the line
     if(cutting&&a>=DIG&&S.dug!==S.plant){S.dug=S.plant;const o=Math.sign(st);for(let i=0;i<13;i++)S.dust.push({x:PX(R_.x)+(R()-.5)*9,y:PY(R_.d)+o*-2,vx:(R()-.6)*50,vy:-o*(12+R()*34)-R()*26,life:.35+R()*.3});if(!calm)S.shake=Math.max(S.shake,.09)}}
-  if(S.sim&&(live||run||S.phase==='over'))physics(dt);
+  if(S.sim&&(live||run||S.phase==='over'||S.phase==='kick'))physics(dt);
   if(gripped())S.aim=null;
   const b=S.ball;
   if(b&&!b.dead){
-    b.t=Math.min(1,b.t+dt/b.dur);b.x=lerp(b.from.x,b.to.x,b.t);b.y=lerp(b.from.y,b.to.y,b.t);b.z=lerp(21,12,b.t)+b.arc*4*b.t*(1-b.t);
+    b.t=Math.min(1,b.t+dt/b.dur);b.x=lerp(b.from.x,b.to.x,b.t);b.y=lerp(b.from.y,b.to.y,b.t);b.z=lerp(b.z0??21,b.z1??12,b.t)+b.arc*4*b.t*(1-b.t);
     S.trail.push({x:PX(b.x),y:PY(b.y)-b.z,life:.55});if(b.t>=1)land()
   }
   for(const l of[S.trail,S.dust,S.flash]){for(const q of l){q.life-=dt;if(q.vx!==undefined){q.x+=q.vx*dt;q.y+=q.vy*dt;if(!q.col)q.vy+=70*dt}}}
@@ -352,8 +393,9 @@ function update(real){
   if(S.phase==='over'){S.over+=real;settle(real);for(const p of S.all){if(p.down&&p.fallTo&&!p.def)Line.fallStep(p,dt);else if(!S.sim||(!p.def||p.ext)&&p!==S.sim.R&&!(S.sim.ball&&!S.sim.result))go(p,p.x+p.vx*.3,p.y,0,dt)}}
   officials(dt);together(dt);record(dt);
   // camera: leads the ball and the runner, and drifts up or down with them
-  const eye=pad.t+(VH-pad.t)*.56;let cx=PX(LOS)-215-pad.s,cy=PY(MID)-eye+7;const f=S.sim&&S.sim.ball||S.runner;if(S.go)cx=Math.min(cx,PX(S.qb.x)-90);if(S.aim&&S.aim.on)cx=Math.max(cx,Math.min(PX(S.aim.x)-540,PX(S.qb.x)-60));if(S.ball)cx=Math.max(cx,PX(S.ball.x)-330);
-  if(f){cx=PX(f.x)-(S.phase==='run'&&f.x<LOS?230:265);cy=PY(f.d)-eye}else if(S.ball)cy=PY(S.ball.y)-eye;else if(S.aim&&S.aim.on)cy=PY(S.aim.y)-eye+12;
+  const FX=x=>x*KX,eye=pad.t+(VH-pad.t)*.56;let cx=FX(LOS)-215-pad.s,cy=PY(MID)-eye+7;const f=S.sim&&S.sim.ball||S.runner;if(S.go)cx=Math.min(cx,FX(S.qb.x)-90);if(S.aim&&S.aim.on)cx=Math.max(cx,Math.min(FX(S.aim.x)-540,FX(S.qb.x)-60));if(S.ball)cx=Math.max(cx,FX(S.ball.x)-330);
+  if(f){cx=FX(f.x)-(S.phase==='run'&&f.x<LOS?230:265);cy=PY(f.d)-eye}else if(S.ball)cy=PY(S.ball.y)-eye;else if(S.aim&&S.aim.on)cy=PY(S.aim.y)-eye+12;
+  if(S.kick&&S.kick.k!=='punt')cx=Math.max(FX(S.qb.x)-150-pad.s,Math.min(FX(GOAL+80)+90-VW,FX(S.ball?S.ball.x:S.qb.x)-150-pad.s));if(M)cx=WORLD-VW-cx;
   const k=Math.min(1,real*(S.phase==='ready'?6:3.4));S.cam+=(clamp(cx,0,WORLD-VW)-S.cam)*k;S.cy+=(clamp(cy,0,TALL-VH)-S.cy)*k*(S.phase==='run'?.4:1);   // slow to follow a cut, or the camera would hide it
 }
 // ---------- officials: they follow the play, and whoever saw the foul throws the flag ----------
@@ -384,7 +426,8 @@ function posed(p){
   if(S.phase==='air'&&p===S.target&&S.ball&&S.ball.t>.68){q.nh=[6,14];q.fh=[10,16];q.tilt=-14}
   if(up&&p===S.runner&&S.phase==='run'){const a=S.t-S.plant,o=S.lane!==null?Math.sign(S.lane-p.d):S.steer;                                // the cut: hips drop over a wide base, then he leans into the push
     if(o&&a<.5){const k=a<DIG?a/DIG:Math.max(0,1-(a-DIG)/.41);q.ph-=3.2*k;q.lean+=15*k;q.nf=q.nf.map((v,i)=>lerp(v,[-9,.3,-8][i],k*.85));q.ff=q.ff.map((v,i)=>lerp(v,[8,.3,8][i],k*.85));q.nh=[lerp(q.nh[0],-11,k*.7),lerp(q.nh[1],7,k*.7)]}}
-  if(up&&S.L&&!S.L.dead)hands(p,q);
+  if(S.kick){if(p===S.qb&&S.kick.k!=='punt'){q.ph-=3.4;q.lean=20;q.nh=[7,-3];q.fh=[10,-3];q.ball=S.kick.done?0:'n'}if(p===S.kicker&&S.kickT!==undefined&&S.t-S.kickT<.5){const u=1-(S.t-S.kickT)/.5;q.ff=[lerp(4,13,u),lerp(0,11,u),lerp(0,45,u)];q.lean=-12*u;q.nh=[-10,8];q.fh=[9,11]}}
+  if(up&&S.L&&!S.L.dead&&p!==S.kicker)hands(p,q);
   if(ready&&(p.role==='ol'||p.role==='dl')){q.ph=6.6;q.lean=26;q.nh=[5,-2];q.fh=[8,0];q.nf=[-6,0,0];q.ff=[5,0,0]}
   return q}
 // hands and body shape for a man in a block, from how far into his move he is
@@ -403,8 +446,10 @@ function official(p){const q=Pose.make(p,IDLE);q.skin=p.skin;q.cap=p.crew?'W':''
   else if(S.phase==='over'&&S.call&&S.call.td&&!p.crew){q.nh=[-7,20];q.fh=[9,20];q.lean=0}
   else if(!go_&&S.phase==='ready'){q.ph-=1.2;q.lean=20;q.nh=[2,-3];q.fh=[7,-3]}
   return q}
+// the computer's team wears its own numbers
+const ALT={12:'9',22:'26',81:'17',88:'11',85:'86',28:'34',44:'40',87:'82',64:'60',71:'77',55:'53',66:'63',72:'75',90:'99',97:'91',58:'56',93:'95',24:'21',31:'23',20:'29',33:'32',27:'35',52:'51',54:'57',50:'59'},shown=p=>p.ref?'':!p.def!==!!M?p.num:ALT[p.num]||p.num;
 const cast=()=>[...S.all,...S.refs];
-const snapShot=()=>cast().map(p=>({x:PX(p.x)+p.ox,d:PY(p.d)+p.oy,z:p.z,left:p.left,pose:p.pose||(p.pose=posed(p)),front:p.grip>0||p.hit||p.mv?1.5:0}));
+const snapShot=()=>cast().map(p=>({x:PX(p.x)+(M?-p.ox:p.ox),d:PY(p.d)+p.oy,z:p.z,left:p.left!==!!M,pose:p.pose||(p.pose=posed(p)),front:p.grip>0||p.hit||p.mv?1.5:0}));
 const T24=1/24;
 function record(dt){S.tick+=dt;if(S.tick<T24)return;S.tick%=T24;
   if(S.sim)for(const T of S.sim.tacklers){const m=S.sim.R,over=m.down&&Sim.mag(T)>1&&Math.abs(T.x-m.x)<20&&Math.abs(T.d-m.d)<7;T.lying=over?2.4:0}
@@ -424,7 +469,7 @@ function shadow(q,c,cam){
 function pigskin(B,cam){const x=Math.round(B.x)-cam,y=Math.round(B.d)-cy_;w.fillStyle='rgba(16,18,46,.45)';w.fillRect(x-3,y,7,2);for(const[i,j,c]of Rig.ball(B.ang*57.3)){w.fillStyle=c;w.fillRect(x+i,y-2-Math.round(B.z)+j,1,1)}}
 function people(view,ball,cam){
   const C=cast(),L=view.map((q,i)=>({q,c:cellsFor[i],p:C[i]})).filter(o=>o.q.x>cam-45&&o.q.x<cam+VW+45);
-  let left_=redraw;const n=L.length;for(let i=0;i<n&&left_>0;i++){const{q,c,p}=L[(turnOf+i)%n];if(c.pose!==q.pose||c.mood!==mood||c.left!==q.left){left_--;if(!left_)turnOf=(turnOf+i+1)%n;c.pose=q.pose;c.mood=mood;c.left=q.left;c.has=1;Rig.draw(q.pose,p.ref?'ref':p.def?'riv':'home',p.num,q.left,mood==='night',c.img,c.sh);c.cx.putImageData(c.img,0,0);c.sx.putImageData(c.sh,0,0)}}
+  let left_=redraw;const n=L.length;for(let i=0;i<n&&left_>0;i++){const{q,c,p}=L[(turnOf+i)%n];if(c.pose!==q.pose||c.mood!==mood||c.left!==q.left){left_--;if(!left_)turnOf=(turnOf+i+1)%n;c.pose=q.pose;c.mood=mood;c.left=q.left;c.has=1;Rig.draw(q.pose,p.ref?'ref':!p.def!==!!M?'home':'riv',shown(p),q.left,mood==='night',c.img,c.sh);c.cx.putImageData(c.img,0,0);c.sx.putImageData(c.sh,0,0)}}
   for(const{q,c}of L)shadow(q,c,cam);
   if(S.sim&&S.sim.spot!==undefined&&S.phase==='over'){w.fillStyle='#ffe09a';w.fillRect(Math.round(PX(S.sim.spot))-cam,Math.round(PY(S.sim.spotD))-12-cy_,1,25)}
   L.sort((a,b)=>a.q.d+a.q.front-b.q.d-b.q.front);let left=ball;
@@ -451,6 +496,9 @@ function playArt(cam,cy){const a=S.phase==='ready'?.8:S.t<.7?.8*(1-S.t/.7):0;if(
     const q=P[P.length-1],x=Math.round(PX(q.x))-cam,y=Math.round(PY(q.y))-cy;w.fillRect(x-2,y-1,5,4)};
   for(const p of S.routes)dash([p.home0||(p.home0={x:p.x,y:p.y}),...p.route.map((q,i)=>i===p.route.length-1&&q.x>LOS+180?{x:LOS+180,y:lerp(p.route[i-1].y,q.y,(LOS+180-p.route[i-1].x)/(q.x-p.route[i-1].x))}:q)],'#fff1c4');
   if(S.C.run)dash([S.rb.home0||(S.rb.home0={x:S.rb.x,y:S.rb.y}),{x:LOS-22,y:MID+S.C.aim*YD*.8},{x:LOS+30,y:MID+S.C.aim*YD*1.05}],'#ffd257');w.globalAlpha=1}
+// lining up a kick: the line swings across the posts until you tap
+function sight(cam,cy){const K=S.kick;if(K.k==='punt'||S.phase!=='ready'||M)return;const x0=S.qb.x+8,a=swing(),x1=GOAL+80,D=x1-x0,ok=Math.abs(Math.tan(a)*D)<24,n=Math.round(D/9);
+  for(let i=1;i<n;i++){const u=i/n,x=lerp(x0,x1,u),X=Math.round(PX(x))-cam,Y=Math.round(PY(MID+Math.tan(a)*(x-x0)))-cy;w.fillStyle='#2a1420';w.fillRect(X-1,Y-1,5,4);w.fillStyle=ok?'#9dff8a':'#ffd45a';w.fillRect(X,Y,3,2)}}
 function draw(){
   const A=art[mood],night=mood==='night',rp=S.replay&&S.tape[Math.floor(S.replay.i)],at_=rp&&(rp.ball||rp.men[rp.at]),camX=rp?clamp(at_.x-VW/2,0,WORLD-VW):S.cam,cam=Math.round(camX),far=Math.round(camX*.8);
   const cy=cy_=Math.round(rp?clamp(at_.d-VH/2,0,TALL-VH):S.cy),top=31-cy;if(top>0)w.drawImage(A.field,far,cy,VW,top,0,0,VW,top);const y0=Math.max(0,top);w.drawImage(A.field,cam,cy+y0,VW,VH-y0,0,y0,VW,VH-y0);
@@ -458,18 +506,21 @@ function draw(){
     const n=Math.sin((c+(cam/6|0))*12.9+r*78.2)*43758.5,h=n-Math.floor(n),up=S.cheer>0?Math.sin(clock*13+h*6.3)>.1:Math.sin(clock*(1+h)+h*40)>.985;
     if(up)w.drawImage(A.field,cam-cam%6+c*6,32+r*7,6,5,c*6-cam%6,31+r*7-cy,6,5)}
   const line=(x,c)=>{w.fillStyle=c;w.fillRect(Math.round(PX(x))-cam-1,FY-cy,2,Math.round(BOT*KD))};line(LOS,'rgba(90,170,255,.6)');line(GAIN,'rgba(255,214,70,.85)');
-  const T=S.aim&&S.aim.on?S.aim:S.ball&&!S.ball.dead?S.ball.to:null;
+  const T=S.aim&&S.aim.on?S.aim:S.ball&&!S.ball.dead&&!(S.kick&&S.kick.k!=='punt')?S.ball.to:null;
   if(T){const c=S.aim&&S.aim.on?clamp(spread(dist(S.qb,T))*KX*1.6,9,70):13;ring(PX(T.x)-cam,PY(T.y)-cy,c,'#ffe9a0',clock);ring(PX(T.x)-cam,PY(T.y)-cy,5,'#ffc452',-clock+99)}
   if(S.go&&S.phase==='live'&&!S.go.tuck&&!S.go.auto)ring(PX(S.go.x)-cam,PY(S.go.y)-cy,7,'#bfe6ff',clock);
   // a receiver's ring lights up once the quarterback notices he is open; better awareness sees it sooner
-  playArt(cam,cy);if(S.kind==='pass'&&(S.phase==='ready'||S.phase==='live'))for(const p of S.routes){const o=S.phase==='live'&&(S.open[p.num]||0)>.55-.35*sk(S.qb.k.qa);ring(PX(p.x)-cam,PY(p.y)-cy,o?12:9,o?'#ffe066':'#c9b48a',clock)}
+  if(!M&&!S.kick)playArt(cam,cy);if(S.kick)sight(cam,cy);if(!M&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live'))for(const p of S.routes){const o=S.phase==='live'&&(S.open[p.num]||0)>.55-.35*sk(S.qb.k.qa);ring(PX(p.x)-cam,PY(p.y)-cy,o?12:9,o?'#ffe066':'#c9b48a',clock)}
   const b=S.ball;if(b){w.fillStyle='rgba(16,18,46,.5)';w.fillRect(Math.round(PX(b.x)-cam)-3,Math.round(PY(b.y))-cy,7,2)}
   if(rp){people(rp.men,rp.ball,cam);sights(rp.t,cam);flags(rp.t,cam);return replayView(rp,cam)}
+
   people(snapShot(),S.sim&&S.sim.ball&&!S.sim.owner?S.sim.ball:null,cam);flags(S.t,cam);
   // goalpost, 18.5 feet between the uprights
-  const gx=Math.round(PX(GOAL+80))-cam;if(gx<VW+20){const gy=Math.round(PY(MID))-cy;w.fillStyle='#6b5410';w.fillRect(gx+1,gy-20,2,22);w.fillStyle='#ffd23e';w.fillRect(gx,gy-20,2,22);w.fillRect(gx,gy-38,2,36);w.fillRect(gx,gy-78,2,42);w.fillRect(gx,gy-42,2,42)}
+  for(const gx of[Math.round(PX(GOAL+80))-cam,Math.round(PX(OWN-80))-cam])if(gx<VW+20&&gx>-20){const gy=Math.round(PY(MID))-cy,o=gx+cam>832?1:-1,seg=(x0,y0,x1,y1,c)=>{w.fillStyle=c;const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++)w.fillRect(Math.round(gx+o*lerp(x0,x1,i/n)),Math.round(gy+lerp(y0,y1,i/n)),2,2)};      // seen a little from the corner, so both uprights show
+    seg(-5,18,5,-18,'rgba(16,18,46,.35)');if(S.kick&&S.kick.k!=='punt')for(const e of[-1,1]){w.fillStyle='#fff1d6';w.fillRect(gx-o*e*5-2,gy+e*18-1,6,3)}
+    seg(4,0,4,-20,'#8a6c14');seg(4,-20,0,-20,'#8a6c14');seg(5,-38,5,-80,'#e0b52e');seg(-5,-2,5,-38,'#ffd23e');seg(-5,-2,-5,-44,'#ffd23e')}
   if(S.aim&&S.aim.on){const q=S.qb,n=24,d=dist(q,S.aim);for(let i=1;i<n;i++){const t=(i+clock*3%1)/n;if(t<1){const x=Math.round(PX(lerp(q.x+7,S.aim.x,t))-cam),y=Math.round(PY(lerp(q.y,S.aim.y,t))-lerp(21,0,t)-(4+d*d*.00042+d*.03)*4*t*(1-t))-cy;w.fillStyle='#2a1420';w.fillRect(x-1,y-1,4,4);w.fillStyle='#ffd45a';w.fillRect(x,y,2,2)}}}
-  if(b)ballAt(PX(b.x)-cam,PY(b.y)-b.z-cy,b.dead?.3:lerp(-.5,.5,b.t));
+  if(b)ballAt(PX(b.x)-cam,PY(b.y)-b.z-cy,b.dead?.3:S.kick?clock*14:lerp(-.5,.5,b.t)*(M?-1:1));
   for(const q of S.dust){w.fillStyle=q.col||(q.hot?'#ffe09a':night?'#6f9a5a':'#a8b45a');w.fillRect(Math.round(q.x-cam),Math.round(q.y-cy),q.hot||q.col?2:1,q.hot||q.col?2:1)}
   // upscale, then real light on top
   const sx=S.shake?(R()-.5)*S.shake*26:0;g.globalCompositeOperation='source-over';g.imageSmoothingEnabled=false;g.drawImage(lo,sx,0,VW*Z,VH*Z);
@@ -503,25 +554,71 @@ function replayView(f,cam){const hk=fouls().find(o=>o.k==='hold'&&Math.abs(o.gt-
   const k=fouls().filter(o=>o.gt<=f.t).pop();if(!k)return;const a=(k.seen?'FLAG: ':'NO CALL: ')+k.name.toUpperCase(),b=k.seen?'SPOTTED BY THE '+({referee:'REFEREE','back judge':'BACK JUDGE'}[k.by]||k.by.toUpperCase()+' REF'):k.why.toUpperCase(),W=Math.max(width(a,3),width(b,2))+30;
   panel(VW/2-W/2,VH-58,W,46);text(a,VW/2,VH-49,3,k.seen?'#ffd21f':'#ff8a6a',.5);text(b,VW/2,VH-27,2,'#fff1d6',.5)}
 function hud(){
-  const mid=VW/2,flagged=thrownFlags().some(f=>f.from),tip=(a,b)=>{if(flagged)return;const W=Math.max(width(a,2.5),b?width(b,2.5):0)+20,l=pad.l+222,e=VW-pad.r-142,fits=e-l>=W,x=fits?(l+e)/2:mid,y=pad.y+(fits?0:34);panel(x-W/2,y,W,b?42:28);text(a,x,y+(b?6:8),2.5,'#fff1d6',.5);if(b)text(b,x,y+23,2.5,'#ffc452',.5)},plays=S.kind==='run'?stats.runs:stats.thrown;
-  const X=pad.l,Y=pad.y,E=VW-pad.r;panel(X,Y,216,28);text('CAUGHT',X+8,Y+10,2,'#f2b632');text(stats.caught+'/'+stats.thrown,X+60,Y+7,3,'#fff1d6');text('TD',X+112,Y+10,2,'#f2b632');text(''+stats.td,X+130,Y+7,3,'#fff1d6');text('BEST',X+153,Y+10,2,'#f2b632');text(''+stats.best,X+186,Y+7,3,'#fff1d6',0);
-  panel(E-136,Y,136,28);text('1ST AND 10',E-68,Y+7,3,'#ffe9b0',.5);
-  if(flagged){const x=(X+216+E-136)/2;panel(x-36,Y,72,28);text('FLAG',x,Y+7,3,'#ffd21f',.5)}
-  if(S.phase==='ready')tip(S.C.p.name.toUpperCase(),S.kind==='run'?'TAP TO HAND IT OFF':plays<4?'TAP THEN PULL BACK TO THROW':'TAP TO SNAP');
+  const mid=VW/2,X=pad.l,Y=pad.y,E=VW-pad.r,flagged=thrownFlags().some(f=>f.from),ready=S.phase==='ready',LW=G.score[0]>9||G.score[1]>9?212:196,RW=136,PW=30,
+    tip=(a,b)=>{if(flagged)return;const W=Math.max(width(a,2.5),b?width(b,2.5):0)+20,l=X+LW+4,e=E-RW-PW-8,fits=e-l>=W,x=fits?(l+e)/2:mid,y=Y+(fits?0:34);panel(x-W/2,y,W,b?42:28);text(a,x,y+(b?6:8),2.5,'#fff1d6',.5);if(b)text(b,x,y+23,2.5,'#ffc452',.5)},plays=S.kind==='run'?stats.runs||0:stats.thrown;
+  panel(X,Y,LW,28);let x=X+8;for(const t of[0,1]){text(t?'CPU':'YOU',x,Y+10,2,t?'#7fb8e8':'#ff8a5a');x+=26;text(''+G.score[t],x,Y+7,3,'#fff1d6');x+=width(''+G.score[t],3)+5;if(G.poss===t)text('<',x-1,Y+10,2,'#ffd257');x+=12}
+  text(Drive.quarterName(G),X+LW-68,Y+10,2,'#f2b632');text(Drive.time(G),X+LW-8,Y+7,3,G.clock<30?'#ff8a6a':'#fff1d6',1);
+  const d=Drive.downs(G);panel(E-RW,Y,RW,28);text(d,E-RW/2,Y+(d.length>10?8:7),d.length>10?2.5:3,'#ffe9b0',.5);
+  if(ready&&!G.card){panel(E-RW-PW-4,Y,PW,28);text(''+Math.ceil(G.pc),E-RW-4-PW/2,Y+7,3,G.pc<=5?'#ff8a6a':'#fff1d6',.5)}
+  if(flagged){const x=(X+LW+E-RW)/2;panel(x-36,Y,72,28);text('FLAG',x,Y+7,3,'#ffd21f',.5)}
+  if(G.card){const c=G.card,W=Math.max(width(c.msg,6),width(c.sub,2.5),width('TAP TO GO ON',2))+40,y=Y+44;panel(mid-W/2,y,W,92);text(c.msg,mid,y+13,6,c.msg==='YOU WIN'?'#ffd257':'#fff1d6',.5);text(c.sub,mid,y+51,2.5,'#f2b632',.5);if(cardT>.7&&(calm||clock%1<.72))text(c.end?'TAP FOR A NEW GAME':'TAP TO GO ON',mid,y+73,2,'#fff1d6',.5);return}
+  if(ready&&S.kick)tip(S.kick.k==='punt'?'PUNT':S.kick.k==='xp'?'EXTRA POINT':S.kick.yards+' YARD FIELD GOAL',M?'':S.kick.k==='punt'?'TAP TO KICK IT AWAY':'TAP WHEN THE LINE IS GREEN');
+  else if(ready&&M)tip(Book.CALLS[dcall].name.toUpperCase());
+  else if(M);
+  else if(ready)tip(S.C.p.name.toUpperCase(),S.kind==='run'?'TAP TO HAND IT OFF':plays<4?'TAP THEN PULL BACK TO THROW':'TAP TO SNAP');
   else if(S.phase==='live'&&S.kind==='pass'&&plays<3&&S.t>.5&&!S.aim&&!S.go)tip('PULL BACK TO THROW','TAP A SPOT TO SCRAMBLE');
   else if(gripped()&&S.phase==='run'&&(stats.fights||0)<3)tip('SWIPE TO FIGHT FOR YARDS');
   else if(S.phase==='run'&&!S.steer&&!S.mine&&S.t<4&&plays<3)tip('SWIPE UP OR DOWN TO CUT');
   if(S.phase==='over'&&S.over>.35){
-    const big=S.msg==='TOUCHDOWN!',k=big?8:6,saw='THEY PLAYED '+S.D.name.toUpperCase()+(S.D.blitz?' AND BLITZED':''),W=Math.max(width(S.msg,k),width(S.sub,2),width(saw,2),width('TAP TO CALL THE NEXT PLAY',2))+36,x=mid-W/2,y=pad.y+34;
+    const big=!!(S.call&&S.call.td)&&!M,k=big?8:6,saw=S.end||(S.kick?'':M?'THEY RAN '+S.C.p.name.toUpperCase():'THEY PLAYED '+S.D.name.toUpperCase()+(S.D.blitz&&S.D.cover!=='c0'?' AND BLITZED':'')),W=Math.max(width(S.msg,k),width(S.sub,2),width(saw,2),width('TAP FOR THE NEXT PLAY',2))+36,x=mid-W/2,y=Y+34;
     panel(x,y,W,k*5+70);text(S.msg,mid,y+11,k,big?'#ffd257':'#fff1d6',.5);text(S.sub,mid,y+k*5+19,2,'#f2b632',.5);
     text(saw,mid,y+k*5+34,2,'#bfe6ff',.5);
-    if(S.over>1.1&&(calm||clock%1<.72))text('TAP TO CALL THE NEXT PLAY',mid,y+k*5+51,2,'#fff1d6',.5)}
+    if(S.over>1.1&&(calm||clock%1<.72))text('TAP FOR THE NEXT PLAY',mid,y+k*5+51,2,'#fff1d6',.5)}
 }
 
 // ---------- input ----------
 const at=e=>{const r=cv.getBoundingClientRect();return turned&&dir<0?{x:(r.bottom-e.clientY)/r.height*VW,y:(e.clientX-r.left)/r.width*VH}:turned?{x:(e.clientY-r.top)/r.height*VW,y:(r.right-e.clientX)/r.width*VH}:{x:(e.clientX-r.left)/r.width*VW,y:(e.clientY-r.top)/r.height*VH}};
 let press=null;const keys={};
-const again=()=>{if(S.replay){stopReplay();return true}if(S.phase==='over'&&S.over>1.1){calling(true);return true}};
+const again=()=>{idle=0;if(S.replay){stopReplay();return true}if(G.card){if(cardT>.7)next();return true}if(S.phase==='over'){if(S.over>1.1&&S.told)next();return true}return!!M||auto};
+// ---------- between plays: clocks, quarters, and who calls what ----------
+let idle=0,cardT=0,early=0;
+function next(){
+  if(G.over){G=Drive.fresh();plan=null;return open_()}
+  if(G.card){G.card=null;if(G.poss===1||auto)plan=null;return open_()}
+  if(G.fin||G.clock<=0&&!G.try){Drive.quarter(G,R);cardT=0;plan=null;if(G.over)record_();else reset();return}
+  open_()}
+function record_(){const[a,b]=G.score;stats[a>b?'won':a<b?'lost':'tied']=(stats[a>b?'won':a<b?'lost':'tied']||0)+1}
+// the computer looks at the down and picks; if it kicks there is nothing to call, so it lines up straight away
+function open_(){sets={};if(G.poss===1||auto){plan=Drive.plan(G,R,Book);reset();if(plan.kick||!G.poss)return calling(false)}else{plan=null;reset()}calling(true)}
+function tock(dt){
+  if(G.card){cardT+=dt;return}if(early||S.replay)return;
+  const playing=!['ready','over'].includes(S.phase),wait=S.phase==='over'&&!S.told;
+  const milk=G.poss===1&&G.q>=4&&G.run&&G.score[1]>G.score[0]&&S.phase==='ready'&&!calls()&&!plan?.kick&&G.pc>4;       // ahead late, it lets the clock run down before it snaps
+  if(wait){if(!G.try&&!(S.call&&S.call.stop))G.clock=Math.max(0,G.clock-dt);return}
+  const e=Drive.tick(G,milk?Math.min(dt*9,G.pc-4+.01):dt,playing);if(playing||S.phase==='over')return;
+  if(e==='quarter'){Drive.quarter(G,R);cardT=0;plan=null;if(G.over)record_();else reset();calling(false)}
+  else if(G.poss===1&&calls()&&G.pc<=4)callD(dcall,1);
+  else if(e==='play'&&G.poss===0&&!auto){Drive.delay(G);cardT=0;plan=null;reset();calling(false)}}
+const calls=()=>stage.classList.contains('calling');
+function callD(k,late){dcall=k;reset();calling(false);if(late&&++idle>1){idle=0;G.card={msg:'STILL THERE?',sub:'THE GAME IS PAUSED'};cardT=0}}
+// ---------- the computer on offense: a quarterback who reads the field and a runner who looks for room ----------
+const wob=()=>(R()+R()+R()-1.5);
+function cpu(dt){
+  if(G.card)return;if(S.phase==='ready'){if(!calls()&&S.t>S.hike&&!(G.poss===1&&G.q>=4&&G.run&&G.score[1]>G.score[0]&&G.pc>5))snap();return}
+  const q=S.qb;S.think-=dt;
+  if(S.phase==='live'&&S.kind==='pass'&&!S.wind&&!gripped()&&!q.down&&S.t>1.2&&S.think<=0){S.think=.13;
+    const press=Math.min(...S.rush.filter(d=>!d.down).map(d=>dist(d,q)),99),D_=[...S.db,...S.lb].filter(d=>!d.rush),t=S.t;
+    const o=S.routes.filter(p=>t>p.wait+.5).map(p=>{const fl=.35+dist(p,q)/215,c=p.route[p.leg],l=dist(c,p),v=Math.min(p.top*.93,l/fl),x=p.x+(l?(c.x-p.x)/l*v*fl:0),y=p.d+(l?(c.y-p.d)/l*v*fl:0),n=Math.min(...D_.map(e=>Math.min(dist(e,p),Math.hypot(e.x-x,e.d-y)+6)))+wob()*BRAIN.eye;return{p,x,y,n,dep:(x-LOS)/YD}}).filter(o=>o.y>4&&o.y<422&&o.x<GOAL+74&&o.x>q.x+12)
+      .map(o=>({...o,v:Math.min(o.n,44)+Math.min(o.dep,18)*.9+(o.x>=GAIN&&G.down>2?9:0)})).sort((a,b)=>b.v-a.v)[0];
+    const need=press<24?10:t<1.8?BRAIN.need:t<2.6?BRAIN.need-8:t<3.6?BRAIN.need-15:16;
+    if(o&&o.n>need&&(o.dep>1||t>2||press<26||S.C.p.screen)){throwTo(o.x+wob()*BRAIN.miss,o.y+wob()*BRAIN.miss);return}
+    if(t>2.9&&!S.go&&press<40){const s=Math.sign(MID-q.d)||1,free=[...S.rush,...S.lb].every(T=>T.down||T.ext||T.x<q.x-6||Math.abs(T.d-q.d)>34);if(free&&R()<.35)S.go={x:LOS+60,y:clamp(q.d+s*20,30,BOT-30),tuck:1}}}
+  if(S.phase==='run'&&S.sim&&!S.sim.result){const r=S.sim.R;
+    if(gripped()){if(!S.fig){S.fig=1;if(R()<.35)S.burst=S.t+.5}return}S.fig=0;
+    if(S.think>0||S.kind==='run'&&r===S.rb&&r.x<LOS+10)return;S.think=.24;if(S.t-S.plant<BRAIN.cut)return;
+    const T=S.sim.tacklers.filter(t=>!t.down&&!(t.eng&&!t.ext)&&t.x>r.x-4&&t.x<r.x+120),val=d=>{let v=-Math.abs(d-r.d)*.12-(d<20||d>BOT-20?14:0);for(const t of T){const tt=(t.x-r.x)/110,g=Math.abs(t.d+t.vd*tt*.5-d);v-=Math.max(0,46-g)*(1-(t.x-r.x)/150)}return v};
+    const now=val(r.d),best=[-85,-55,55,85].map(o=>clamp(r.d+o,14,BOT-14)).map(d=>({d,v:val(d)})).sort((a,b)=>b.v-a.v)[0];if(best.v>now+9){S.lane=best.d;cutNow()}}}
+const BRAIN={cut:3,eye:8,miss:40,need:47};
 let pid=null,sw=null;
 const PACE={zone:.84,reach:.74,power:.6,counter:.52,iso:.74,duo:.8,draw:.9},DIG=.09,cutNow=()=>{S.fresh=clamp((S.t-S.plant)/.8,0,1);S.plant=S.t;S.mine=1};
 // swipes: a flick up or down is one cut, and a longer swipe is a wider one. Turning back without lifting is a new cut. Forward squares him up.
@@ -539,8 +636,8 @@ function swipe(p){
 }
 function down(e){
   if(stage.classList.contains('open')||stage.classList.contains('calling')||e.target.closest('button'))return;
-  const on=e.target===cv,run=S.phase==='run'||tucked();if(!on&&!run)return;
-  if(on){e.preventDefault();cv.focus({preventScroll:true});if(again())return;cv.setPointerCapture(e.pointerId)}
+  early=0;const on=e.target===cv,run=!M&&(S.phase==='run'||tucked());if(!on&&!run)return;
+  if(on){e.preventDefault();cv.focus({preventScroll:true});if(again())return;if(S.kick){if(S.phase==='ready')snap();return}cv.setPointerCapture(e.pointerId)}
   pid=e.pointerId;press=at(e);sw={x:press.x,y:press.y,s:0};
   if(S.phase==='ready'&&S.kind==='run'){snap();return}
   if(gripped()){S.fight=1;S.burst=S.t+.35;return}
@@ -559,10 +656,11 @@ const up=e=>{if(!press||e.pointerId!==pid)return;const p0=press,moved=sw&&sw.s,p
 document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 cv.addEventListener('keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;if(e.ctrlKey||e.metaKey||!/^Arrow|^ $|^Enter$|^[wasd]$/.test(k))return;e.preventDefault();if(k!==' '&&k!=='Enter')keys[k]=1;
-  if((k===' '||k==='Enter')&&!e.repeat){if(again())return;if(S.phase==='ready'){snap();return}if(gripped()){S.fight=1;return}if(S.aim&&S.aim.key&&S.phase==='live')throwTo(S.aim.x,S.aim.y)}
-  if(k.startsWith('Arrow')&&!stage.classList.contains('calling')&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live')&&!S.aim){snap();S.aim={on:1,key:1,x:S.qb.x+130,y:S.qb.y}}});
+  if((k===' '||k==='Enter')&&!e.repeat){early=0;if(again())return;if(S.phase==='ready'){snap();return}if(gripped()){S.fight=1;return}if(S.aim&&S.aim.key&&S.phase==='live')throwTo(S.aim.x,S.aim.y)}
+  if(k.startsWith('Arrow')&&!M&&!stage.classList.contains('calling')&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live')&&!S.aim){snap();S.aim={on:1,key:1,x:S.qb.x+130,y:S.qb.y}}});
 cv.addEventListener('keyup',e=>{delete keys[e.key.length===1?e.key.toLowerCase():e.key];if(e.key===' '||e.key==='Enter')S.fight=0});cv.addEventListener('blur',()=>{S.fight=0;for(const k in keys)delete keys[k]});
 function held(dt){
+  if(M||S.kick)return;
   const x=(keys.ArrowRight||0)-(keys.ArrowLeft||0),y=(keys.ArrowDown||0)-(keys.ArrowUp||0);
   if(S.aim&&S.aim.key){S.aim.x=clamp(S.aim.x+x*190*dt,S.qb.x+10,S.qb.x+reachOf(S.qb));S.aim.y=clamp(S.aim.y+y*210*dt,TOP-6,BOT+6)}
   const mx=(keys.d||0)-(keys.a||0),my=(keys.s||0)-(keys.w||0);if(S.phase==='live'){if(mx||my){S.go={x:S.qb.x+mx*40,y:clamp(S.qb.d+my*40,4,BOT-4),tuck:S.qb.x>LOS-20&&mx>0};S.byKey=1}else if(S.byKey){S.go=null;S.byKey=0}}
@@ -570,7 +668,7 @@ function held(dt){
 async function setMood(m){want=m;for(const k of MOODS)$(k).setAttribute('aria-pressed',k===m);if(!art[m])try{await paint(m)}catch{return}if(want===m){mood=m;tint()}}
 let want=mood;
 const paint=async m=>{const i=await load(`field_${m}.png`),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d',SOFT).drawImage(i,0,0);art[m]={field:c}};
-function choose(form,play,flip){book={form,play,flip:!!flip};if(S)stopReplay();reset()}
+function choose(form,play,flip){plan=null;book={form,play,flip:!!flip};if(S)stopReplay();reset()}
 // ---------- the call sheet ----------
 let tab='spread';
 function chart(c,form,play,flip){const C=Book.call(form,play,flip),W=c.width=c.clientWidth*2||320,H=c.height=c.clientHeight*2||200,t=c.getContext('2d'),X=(up,across)=>(across+27)/54*W,Y=up=>H-(up+9.5)/34.5*H,u=Math.min(W/160,H/110);
@@ -580,16 +678,42 @@ function chart(c,form,play,flip){const C=Book.call(form,play,flip),W=c.width=c.c
   if(C.run){const m=C.men.B,s=Math.sign(C.aim)||1;line([[m.x,m.y],...(C.run==='counter'?[[m.x+1.4,m.y-s*2.4]]:[]),[-2.4,C.aim*.8],[7,C.aim*1.1]],'#ff8a5a')}
   const dot=(a,b,col)=>{t.fillStyle='#120f1c';t.fillRect(X(a,b)-3.6*u,Y(a)-3.6*u,7.2*u,7.2*u);t.fillStyle=col;t.fillRect(X(a,b)-2.7*u,Y(a)-2.7*u,5.4*u,5.4*u)};
   for(const y of[-4.75,-2.4,0,2.4,4.75])dot(-1.5,y*1.12,'#c9b48a');for(const k in C.men)dot(C.men[k].x,C.men[k].y,k==='Q'?'#fff1d6':'#ff7a4a')}
-function sheet(form){if(form)tab=form;const f=Book.FORMS[tab];
-  $('forms').replaceChildren(...Object.keys(Book.FORMS).map(k=>{const b=document.createElement('button');b.textContent=Book.FORMS[k].short;b.setAttribute('aria-pressed',k===tab);b.onclick=()=>sheet(k);return b}));
+// the defensive sheet: the offense at the bottom in the formation it will use, your eleven men above it
+function dchart(c,D,C){const W=c.width=c.clientWidth*2||320,H=c.height=c.clientHeight*2||200,t=c.getContext('2d'),X=y=>(y+27)/54*W,Y=up=>H-(up+8.5)/30*H,u=Math.min(W/160,H/110);
+  t.lineWidth=u;const row=(v,c)=>{t.strokeStyle=c;t.beginPath();t.moveTo(0,Y(v));t.lineTo(W,Y(v));t.stroke()};for(let v=-5;v<25;v+=5)row(v,'rgba(255,241,214,.14)');row(0,'#5aaaff');
+  const line=(a,b,col)=>{const p=[X(a.y),Y(a.x)],q=[X(b.y),Y(b.x)],an=Math.atan2(q[1]-p[1],q[0]-p[0]);t.strokeStyle=t.fillStyle=col;t.lineWidth=2*u;t.beginPath();t.moveTo(...p);t.lineTo(...q);t.stroke();t.beginPath();for(const[k,o]of[[4,0],[-3,3.4],[-3,-3.4]])t.lineTo(q[0]+(Math.cos(an)*k-Math.sin(an)*o)*u,q[1]+(Math.sin(an)*k+Math.cos(an)*o)*u);t.fill()};
+  const dot=(a,b,col)=>{t.fillStyle='#120f1c';t.fillRect(X(b)-3.6*u,Y(a)-3.6*u,7.2*u,7.2*u);t.fillStyle=col;t.fillRect(X(b)-2.7*u,Y(a)-2.7*u,5.4*u,5.4*u)};
+  const L=Object.values(D.men);for(const m of L)if(m.zone){const[a,b,r,deep]=m.zone;t.fillStyle=deep?'rgba(127,184,232,.3)':'rgba(255,210,87,.26)';t.strokeStyle=deep?'rgba(127,184,232,.7)':'rgba(255,210,87,.6)';t.lineWidth=u;t.beginPath();t.ellipse(X(b),Y(deep?Math.min(a,16):a),r/54*W,(deep?4.6:3)/30*H,0,0,7);t.fill();t.stroke()}
+  for(const m of L){if(m.man&&C.men[m.man])line(m,{x:C.men[m.man].x+1.6,y:C.men[m.man].y},'#fff1d6');if(m.rush)line(m,{x:-3,y:m.y*.6},'#ff7a4a')}
+  for(const y of[-4.75,-2.4,0,2.4,4.75])dot(-1.5,y*1.12,'#4f8fc0');for(const k in C.men)dot(C.men[k].x,C.men[k].y,'#4f8fc0');
+  for(const y of[-4.4,-1.4,1.4,4.4])dot(1.7,y,'#ff7a4a');for(const m of L)dot(m.x,m.y,'#ff7a4a')}
+function dsheet(){const C=Book.call(plan.form,plan.play,plan.flip);sets={};
+  $('plays').replaceChildren(...Object.keys(Book.CALLS).map(k=>{const q=Book.CALLS[k],b=document.createElement('button'),c=document.createElement('canvas'),n=document.createElement('span');sets[k]={C:C.play+C.form+C.flip,D:Book.defend(C,q.cover,R,q.blitz)};n.textContent=q.name;b.className=q.blitz?'run':'';b.dataset.call=k;b.append(c,n);b.onclick=()=>{idle=0;callD(k)};return b}));
+  [...$('plays').children].forEach(b=>dchart(b.firstChild,sets[b.dataset.call].D,C))}
+// the strip over the call sheet: score, clocks, down, and where the ball is
+let told_='';
+function strip(){const last=S.phase==='ready'&&G.drive.n?', '+G.drive.n+(G.drive.n===1?' play, ':' plays, ')+Math.round((G.los-G.drive.from)/YD)+' yards':'',low=t=>t.charAt(0)+t.slice(1).toLowerCase(),d=G.try?'After the touchdown':Drive.downs(G).split(' ').map(w=>w==='AND'?'and':w==='GOAL'?'goal':w.toLowerCase()).join(' '),
+  h='<b>You '+G.score[0]+', CPU '+G.score[1]+'</b><b'+(G.clock<30?' class=late':'')+'>'+Drive.quarterName(G)+' '+Drive.time(G)+'</b><b>'+d+'</b><i>'+(M?'Their set: '+Book.FORMS[plan?.form||'spread'].short+', ':'')+(G.try?'kick for one, or run a play for two':'ball on '+Drive.spot(G).replace('YOUR','your').replace('MIDFIELD','midfield')+(M?'':last))+'</i><b'+(G.pc<=5?' class=late':'')+'>Play clock '+Math.ceil(G.pc)+'</b>';
+  if(h!==told_){told_=h;$('sit').innerHTML=h}}
+function kicks(){const y=Drive.kickYards(G),L=G.try?[['xp','Extra point',1]]:[['fg',y+' yard field goal',y<=60],['punt','Punt',1]];
+  $('plays').replaceChildren(...L.map(([k,n,ok])=>{const b=document.createElement('button'),c=document.createElement('canvas'),t=document.createElement('span');t.textContent=ok?n:n+': too far';b.disabled=!ok;b.dataset.kick=k;b.append(c,t);b.onclick=()=>{plan={kick:k};reset();calling(false)};return b}));
+  for(const b of $('plays').children)kchart(b.firstChild,b.dataset.kick)}
+function kchart(c,k){const W=c.width=c.clientWidth*2||320,H=c.height=c.clientHeight*2||200,t=c.getContext('2d'),u=Math.min(W/160,H/110),x=W/2,b=H*.9;t.strokeStyle='#ffd257';t.lineWidth=2.4*u;t.setLineDash([5*u,4*u]);t.beginPath();t.moveTo(x,b);
+  if(k==='punt'){t.moveTo(x-50*u,b);t.quadraticCurveTo(x,-H*.45,x+50*u,b);t.stroke()}else{t.lineTo(x,H*.3);t.stroke();t.setLineDash([]);t.strokeStyle='#ffd23e';t.lineWidth=3.4*u;t.beginPath();t.moveTo(x,H*.72);t.lineTo(x,H*.52);t.moveTo(x-24*u,H*.12);t.lineTo(x-24*u,H*.52);t.lineTo(x+24*u,H*.52);t.lineTo(x+24*u,H*.12);t.stroke()}}
+function sheet(form){stage.classList.toggle('defense',M===1);strip();if(M===1)return dsheet();if(form)tab=form;const f=Book.FORMS[tab],K=document.createElement('button');
+  K.textContent='Kicks';K.dataset.tab='kicks';K.setAttribute('aria-pressed',tab==='kicks');K.className=G.down===4||G.try?'hot':'';K.onclick=()=>sheet('kicks');
+  $('forms').replaceChildren(...Object.keys(Book.FORMS).map(k=>{const b=document.createElement('button');b.textContent=Book.FORMS[k].short;b.setAttribute('aria-pressed',k===tab);b.onclick=()=>sheet(k);return b}),K);
+  $('flip').hidden=tab==='kicks';if(tab==='kicks')return kicks();
   $('plays').replaceChildren(...f.plays.map(k=>{const b=document.createElement('button'),c=document.createElement('canvas'),n=document.createElement('span');n.textContent=Book.PLAYS[k].name;b.className=Book.isRun(k)?'run':'';b.dataset.play=k;b.append(c,n);b.onclick=()=>{choose(tab,k,book.flip);calling(false)};return b}));
   $('flip').setAttribute('aria-pressed',!!book.flip);[...$('plays').children].forEach((b,i)=>chart(b.firstChild,tab,f.plays[i],book.flip))}
 let armed=false;                                                    // the tap that ends a play must not also press a card that appears under the finger
 $('sheet').addEventListener('pointerdown',()=>{armed=true},true);$('sheet').addEventListener('click',e=>{if(!armed&&e.detail)e.stopPropagation()},true);
-function calling(o){if(o)armed=false;if(o){stopReplay();if(S.phase==='over')reset()}stage.classList.toggle('calling',o);if(o)sheet(book.form);else cv.focus({preventScroll:true})}
+function calling(o){if(o)armed=false;stopReplay();stage.classList.toggle('calling',o);S.t=0;if(o)sheet(M?'':G.down===4||G.try?'kicks':book.form);else cv.focus({preventScroll:true})}
 $('flip').addEventListener('click',()=>{book.flip=!book.flip;sheet()});
-const menu=o=>{stage.classList.toggle('open',o);(o?$('shut'):cv).focus({preventScroll:true})};
-$('swap').addEventListener('click',()=>calling(true));$('more2').addEventListener('click',()=>menu(true));
+addEventListener('pointerdown',()=>{early=0;idle=0},true);
+let sure=0;$('anew').addEventListener('click',()=>{if(!sure){sure=1;$('anew').textContent='Tap again to drop this game';return}G=Drive.fresh();plan=null;menu(false);open_()});
+const menu=o=>{sure=0;$('anew').textContent='Start a new game';if(o)$('career').textContent='All games: '+(stats.won||0)+' won, '+(stats.lost||0)+' lost'+(stats.tied?', '+stats.tied+' tied':'')+'. '+stats.caught+' of '+stats.thrown+' passes caught, '+stats.td+' touchdowns, longest play '+stats.best+' yards.';stage.classList.toggle('open',o);(o?$('shut'):cv).focus({preventScroll:true})};
+$('swap').addEventListener('click',()=>{if(S.phase==='over'){if(S.over>1.1)again()}else if(S.phase==='ready'&&!M&&!G.card){plan=null;reset();calling(true)}});$('more2').addEventListener('click',()=>menu(true));
 for(const m of MOODS)$(m).addEventListener('click',()=>setMood(m));
 $('replay').addEventListener('click',()=>S.replay?stopReplay():watch());
 $('more').addEventListener('click',()=>menu(true));$('shut').addEventListener('click',()=>menu(false));
@@ -606,17 +730,17 @@ function frame(t){const gap=(t-last)/1000||0,dt=Math.min(.1,gap);last=t;requestA
   if(stage.classList.contains('open'))return;
   clock+=dt;held(dt);const n=Math.max(1,Math.ceil(dt/.034));for(let i=0;i<n;i++)update(dt/n);            // a slow phone drops frames, never game speed
   slow+=((gap>.042&&gap<.5?1:0)-slow)*.02;if(slow>.6)lite=true;                                          // and if it keeps struggling, the drifting light goes first
-  redraw=Math.ceil(dt*24*28)+2;draw();
+  if(calls())strip();redraw=Math.ceil(dt*24*28)+2;draw();
   const go=S.phase==='run'||S.phase==='live'||S.phase==='air';if(go!==busy)stage.classList.toggle('busy',busy=go);
-  const can=S.phase==='over'&&S.over>1.1&&S.tape.length>8;if($('replay').hidden===can)$('replay').hidden=!can}
+  const no=M===1||S.phase==='over'||!!G.card;if($('swap').hidden!==no)$('swap').hidden=no;const can=S.phase==='over'&&S.over>1.1&&S.tape.length>8&&!G.card;if($('replay').hidden===can)$('replay').hidden=!can}
 async function start(saved){
-  if(saved&&saved.stats){stats=saved.stats;want=mood=saved.mood||mood;const b=saved.book;if(b&&Book.FORMS[b.form]&&Book.FORMS[b.form].plays.includes(b.play))book={form:b.form,play:b.play,flip:!!b.flip}}
+  if(saved&&saved.stats){stats=saved.stats;want=mood=saved.mood||mood;const b=saved.book;if(b&&Book.FORMS[b.form]&&Book.FORMS[b.form].plays.includes(b.play))book={form:b.form,play:b.play,flip:!!b.flip};if(saved.game&&saved.game.score&&!saved.game.over){G={...Drive.fresh(),...saved.game};G.pc=Drive.PLAY}}
   bigNow();text('LOADING',VW/2,170,4,'#ffe09a',.5);
   try{await paint(mood)}catch{g.clearRect(0,0,cv.width,cv.height);text('THE FIELD DID NOT LOAD',VW/2,160,3,'#ffe09a',.5);text('RELOAD TO TRY AGAIN',VW/2,186,2,'#fff1d6',.5);return}
   for(const m of MOODS)$(m).setAttribute('aria-pressed',m===mood);stage.classList.remove('wait');
-  reset();calling(true);window.game={choose,calling,jobs,force:f=>{force=f},spread,scramble,PX,PY,draw,watch,engage,catchIt,setMood,ROSTER,get S(){return S},get stats(){return stats},throwTo,snap,update,reset,laneAt,cutNow};requestAnimationFrame(frame);setTimeout(()=>{for(const m of MOODS)if(!art[m])paint(m).catch(()=>{})},1500)
+  early=1;if(G.card){reset()}else if(G.fin||G.clock<=0&&!G.try)next();else open_();window.game={next,callD,open:open_,Drive,BRAIN,get G(){return G},get plan(){return plan},set plan(p){plan=p},get auto(){return auto},set auto(v){auto=v},get calls(){return calls()},again,spot(x=520,down=1,to=10,team=0){Object.assign(G,{los:x,down,gain:Math.min(GOAL,x+to*YD),poss:team,try:0,clock:180,pc:25,fin:0,over:0,card:null,q:1})},choose,calling,jobs,force:f=>{force=f},spread,scramble,PX,PY,draw,watch,engage,catchIt,setMood,ROSTER,get S(){return S},get stats(){return stats},throwTo,snap,update,reset,laneAt,cutNow};requestAnimationFrame(frame);setTimeout(()=>{for(const m of MOODS)if(!art[m])paint(m).catch(()=>{})},1500)
 }
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({stats,mood,book}));
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({stats,mood,book,game:G}));
 if(hot?.ready)hot.ready(start);else start(hot?.data);
 }
 </script></body></html>
