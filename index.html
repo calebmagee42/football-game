@@ -321,7 +321,8 @@ const gripped=()=>S.sim&&!S.sim.result&&S.sim.tacklers.some(T=>T.grip>0);
 // awareness softens the pressure, quickens the release and lets him feel a rusher coming.
 const sk=v=>(v-70)/30,reachOf=q=>(47+10*sk(q.k.arm))*YD,zip=q=>(26+4*sk(q.k.arm))*YD;
 function heat(){const q=S.qb;let h=0;for(const T of S.rush)if(!T.down)h=Math.max(h,clamp(1-(dist(T,q)-14)/(T.ext&&T.eng?26:44),0,1));return h}
-function spread(d){const q=S.qb,v=Math.hypot(q.vx,q.vd);return(5+d*.064)*(1-.5*sk(q.k.ac))*(1+.95*heat()*(1-.45*sk(q.k.qa)))*(1+.75*Math.min(1,v/55)*(1-.35*sk(q.k.ac)))}
+// your deep throws hold their line better than the computer's, which has its own settings (BRAIN) and is balanced around the wider scatter
+function spread(d){const q=S.qb,v=Math.hypot(q.vx,q.vd);return(5+d*(M?.064:.034))*(1-.5*sk(q.k.ac))*(1+(M?.95:.7)*heat()*(1-.45*sk(q.k.qa)))*(1+.75*Math.min(1,v/55)*(1-.35*sk(q.k.ac)))}
 function throwTo(x,y){
   if(S.phase!=='live'||S.kind==='run'||S.wind||S.sim&&(gripped()||S.sim.ball||S.qb.down||Sim.mag(S.qb)>.5))return;
   const q=S.qb,dx=clamp(x,q.x+10,1000)-q.x,dy=clamp(y,TOP-6,BOT+6)-q.y,k=Math.min(1,reachOf(q)/Math.hypot(dx,dy));
