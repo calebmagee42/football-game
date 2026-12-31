@@ -77,7 +77,7 @@ function move(b,dt){b.x+=b.vx*dt;b.d+=b.vd*dt;if(b.z>0||b.vz>0){b.vz-=G*dt;b.z+=
 // Legs. One rule moves every man on the field, with or without the ball. He gains speed quickly from a standstill and slowly near his top,
 // he never goes past his own top speed, and braking or turning uses up grip, so a sharp cut at full speed costs him. Heavy men are slower at all of it.
 // grip above 1 is for a cut he planned (a receiver on his route); a man reacting to it gets 1.
-const TAU=b=>.5+Math.max(-15,b.m-195)*.0013,gripOf=b=>(218-Math.max(0,b.m-190)*.62)*(1+.1*sk(b.k.ft===undefined?70:b.k.ft));
+const TAU=b=>.4+Math.max(-15,b.m-195)*.0013,gripOf=b=>(240-Math.max(0,b.m-190)*.68)*(1+.1*sk(b.k.ft===undefined?70:b.k.ft));
 function gait(b,wx,wd,dt,grip=1){
   const v=len(b.vx,b.vd),w=len(wx,wd),h=v>5?[b.vx/v,b.vd/v]:w?[wx/w,wd/w]:[1,0],dx=wx-b.vx,dd=wd-b.vd,B=gripOf(b)*grip*dt,A=b.top*1.05/TAU(b)*Math.max(0,1-v/(b.top*1.05))*dt;
   let f=dx*h[0]+dd*h[1],s=dd*h[0]-dx*h[1];const k=f<0?Math.min(1,B/(len(f,s)||1)):1;                 // braking and turning share the same grip
