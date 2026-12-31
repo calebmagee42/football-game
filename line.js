@@ -36,7 +36,7 @@ const note=(L,text,kind,who,tag)=>{L.log.push({t:L.t,text,kind});if(who)L.tags.p
 const mine=(L,T)=>L.B.filter(b=>b.on===T&&!b.down);
 // the runner looks for the widest gap a few times a second
 function read(L){const R=L.R;if(L.t>(L.look||0)){L.look=L.t+.09;const ahead=[...L.D,...L.B].filter(p=>p.x>R.x-2&&p.x<R.x+58);let best=-1e9;
-        for(let d=L.od-56;d<=L.od+56;d+=4){let v=-Math.abs(d-R.d)*(L.game?.33:.28)-Math.abs(d-L.od)*(L.game?.11:.06);for(const p of ahead){const g=Math.abs(p.d+p.vd*.25-d),near=1-(p.x-R.x)/75;if(g<13)v-=(13-g)*(p.def?p.ext&&p.eng?1.25:2.1:.95)*near}if(d===L.lane)v+=2.5;if(v>best){best=v;L.lane=d}}}
+        for(let d=L.od-56;d<=L.od+56;d+=4){let v=-Math.abs(d-R.d)*(L.game?.33:.28)-Math.abs(d-L.od)*(L.game?L.aimK||.11:.06);for(const p of ahead){const g=Math.abs(p.d+p.vd*.25-d),near=1-(p.x-R.x)/75;if(g<13)v-=(13-g)*(p.def?p.ext&&p.eng?1.25:2.1:.95)*near}if(d===L.lane)v+=2.5;if(v>best){best=v;L.lane=d}}}
   return L.lane}
 function step(L,cue,push){
   const{S,R,set,pass}=L,dt=DT;L.t+=dt;if(L.dead||L.game&&S.ball){if(!L.dead)stop(L);if(!L.air)Sim.step(S,push);return}L.edge*=1-dt*3;
@@ -52,7 +52,8 @@ function step(L,cue,push){
   for(const T of L.D){if(!T.ext||T.down)continue;if(L.t<T.lag)continue;
     const E=mine(L,T),gx=goal.x-T.x,gd=goal.d-T.d,gl=len(gx,gd)||1,g={x:gx/gl,d:gd/gl},n={x:-g.d,d:g.x};
     if(!E.length){                                                   // no hands on him: he runs at his target
-      const lb=T.role==='lb',read=lb?(L.game?.95:.7):0;if(L.t>read){if(L.air&&gl<24){steer(T,0,0,200,dt);T.x+=T.vx*dt;T.d+=T.vd*dt;stride(T,dt,.05);T.eng=0;continue}const wall=L.B.some(b=>!b.down&&!(b.lost===T&&L.t<b.lostT+.5)&&(b.man===T||!b.on)&&len(b.x-T.x,b.d-T.d)<30&&(b.x-T.x)*g.x+(b.d-T.d)*g.d>3);if(gl<46&&!wall||gl<15||T.beat&&L.t>T.beat){release(L,T);continue}steer(T,g.x*T.top,g.d*T.top,150*(1+.4*sk(T.k.fs)),dt)}
+      const lb=T.role==='lb',read=lb?(L.game?(T.read===undefined?.95:T.read):.7):0;if(L.game&&lb&&L.t<=read&&!L.air){steer(T,-7,cl(R.vd*.55,-26,26),150,dt)}   // until he reads the play a linebacker shuffles with the back's first steps
+      if(L.t>read){if(L.air&&gl<24){steer(T,0,0,200,dt);T.x+=T.vx*dt;T.d+=T.vd*dt;stride(T,dt,.05);T.eng=0;continue}const wall=L.B.some(b=>!b.down&&b.sure&&!b.on&&b.man===T&&len(b.x-T.x,b.d-T.d)<38)||L.B.some(b=>!b.down&&!(b.lost===T&&L.t<b.lostT+.5)&&(b.man===T||!b.on)&&len(b.x-T.x,b.d-T.d)<30&&(b.x-T.x)*g.x+(b.d-T.d)*g.d>3);if(gl<46&&!wall||gl<15||T.beat&&L.t>T.beat){release(L,T);continue}steer(T,g.x*T.top,g.d*T.top,150*(1+.4*sk(T.k.fs)),dt)}
       T.x+=T.vx*dt;T.d+=T.vd*dt;stride(T,dt,.14);T.eng=0;continue}
     fight(L,T,E,g,n,gl,goal,dt,cue)}
   if(pass&&!S.result)for(const b of L.B){const x=R.x-b.x,d=R.d-b.d,l=len(x,d)||1;if(!b.down&&l<13){const q=L.game?.05:.3;R.x+=x/l*(13-l)*q;R.d+=d/l*(13-l)*q}}   // his own man backs into him
@@ -65,18 +66,21 @@ function fallStep(b,dt){b.downT+=dt;b.tx+=(b.fallTo-b.tx)*Math.min(1,dt*9);b.vx*
 // a blocker with no hands on anyone goes to his man, or to the most dangerous free one
 function seek(L,b,goal,dt){
   const{pass,set}=L;let T=b.man;const see=.3*(1-.75*sk(b.k.aw));
-  if(T&&(T.down||!T.ext||b.lost===T&&L.t<(b.lostT||0)+.55))T=null;
+  if(b.path){                                                        // pullers, lead blockers and a screen: run the track first, unless his man shows up on the way
+    const q=b.path[0];if(b.path.length===1&&T&&T.role==='dl'&&!T.down){q.x=T.x-9;q.d=T.d}const x=q.x-b.x,d=q.d-b.d,l=len(x,d)||1;if(l<8||T&&!T.down&&len(T.x-b.x,T.d-b.d)<20)b.path=b.path.length>1&&l<8?b.path.slice(1):null;
+    if(b.path){const v=b.top*(b.role==='ol'?1.27:.82);steer(b,x/l*v,d/l*v,260,dt);if(Math.abs(b.vx)>8)b.face=b.vx>0?1:-1;return}}
+  if(T&&(T.down||!T.ext&&!(b.sure&&!T.grip&&!T.hit)||b.lost===T&&L.t<(b.lostT||0)+.55))T=null;
   if(!T){if(L.t<(b.think||0))return drift(b,dt,L);
     // help: the free man first, then double the one winning his block
-    const ok=L.D.filter(D=>!D.down&&!D.lunge&&!D.hit&&!(b.lost===D&&L.t<b.lostT+.55)&&mine(L,D).length<2),danger=D=>len(D.x-goal.x,D.d-goal.d)+len(D.x-b.x,D.d-b.d)*1.1-(D.ext&&mine(L,D).length?0:22)+(D.role==='lb'&&pass?99:0);
-    T=ok.filter(D=>len(D.x-b.x,D.d-b.d)<(L.game&&!pass&&b.role!=='ol'?(L.ran?90:40):b.help?46:34)&&(D.x-goal.x)*(b.x-goal.x)+(D.d-goal.d)*(b.d-goal.d)>0).sort((a,c)=>danger(a)-danger(c))[0];b.think=L.t+Math.max(.06,see);b.man=T||b.man;if(!T)return drift(b,dt,L)}
+    const ok=L.D.filter(D=>!D.down&&!D.lunge&&!D.hit&&!(b.lost===D&&L.t<b.lostT+.55)&&mine(L,D).length<2),danger=D=>len(D.x-goal.x,D.d-goal.d)+len(D.x-b.x,D.d-b.d)*1.1-(D.ext&&mine(L,D).length?0:22)+(D.role==='lb'&&pass&&!D.rush?99:0);
+    T=ok.filter(D=>len(D.x-b.x,D.d-b.d)<(L.game&&!pass&&(b.role!=='ol'||b.far)?(L.ran?90:b.far?80:40):b.help?46:34)&&(D.x-goal.x)*(b.x-goal.x)+(D.d-goal.d)*(b.d-goal.d)>0).sort((a,c)=>danger(a)-danger(c))[0];b.think=L.t+Math.max(.06,see);b.man=T||b.man;if(!T)return drift(b,dt,L)}
   const gx=goal.x-T.x,gd=goal.d-T.d,gl=len(gx,gd)||1,q=15,E=mine(L,T);let px=T.x+gx/gl*q,pd=T.d+gd/gl*q;
   if(E.length){const e=E[0],sd=Math.sign((b.d-e.d)||1);px=T.x+gx/gl*12;pd=e.d+sd*13}
   const top=b.role!=='ol'&&!pass?b.top*.92:(pass?34:44)*(1+.18*sk(b.k.ft)),x=px-b.x,d=pd-b.d,l=len(x,d)||1;
   if(pass&&!E.length&&l>14&&T.x-b.x>13&&L.t<1.1)steer(b,-15,cl(d*6,-top,top),190,dt);            // kick back and square up instead of lunging
   else steer(b,x/l*Math.min(top,l*8),d/l*Math.min(top,l*8),190*(1+.3*sk(b.k.ft)),dt);
   b.face=T.x>b.x-2?1:-1;
-  if(len(T.x-b.x,T.d-b.d)<REACH+(E.length?2.5:0)&&!T.lunge)engage(L,b,T,E)}
+  if(len(T.x-b.x,T.d-b.d)<REACH+(E.length?2.5:0)&&(!T.lunge||b.sure&&!T.hit&&!T.grip&&T===b.man))engage(L,b,T,E)}
 // nobody to block: stand ready, or in the game run out in front of the ball; a back staying in steps up beside the quarterback
 function drift(b,dt,L){if(!L||!L.game||L.air)return steer(b,0,0,120,dt);const R=L.R;let x,d,v;if(L.pass){if(b.role!=='rb')return steer(b,0,0,120,dt);x=R.x+17-b.x;d=R.d+(b.d<R.d?-9:9)-b.d;v=40}else{x=R.x+30-b.x;d=(b.d-R.d)*-.15;v=b.top*.85}
   const l=len(x,d)||1,k=Math.min(v,l*5)/l;steer(b,x*k,d*k,200,dt);if(Math.abs(b.vx)>10)b.face=b.vx>0?1:-1}
@@ -162,11 +166,13 @@ function attach(o,seed){let s=seed*48271%2147483647||7;const rnd=()=>(s=s*48271%
     refs:[{who:'top sideline',x:o.ox-20+40*rnd(),d:o.box[0]-4,eye:eye()},{who:'bottom sideline',x:o.ox-20+40*rnd(),d:o.box[1]+4,eye:eye()},{who:'referee',x:o.ox-95-30*rnd(),d:o.od-20+40*rnd(),eye:eye()}]};
   for(const b of o.all)if(!b.def)ready(L,b);else ready(L,b,1);
   const taken=new Set,ol=o.B.filter(b=>b.role==='ol');for(const T of o.D.filter(t=>t.role==='dl')){const b=ol.filter(b=>!taken.has(b)).sort((a,b)=>Math.abs(a.d-T.d)-Math.abs(b.d-T.d))[0];if(b){b.man=T;taken.add(b)}}
-  for(const b of o.B)if(!b.man)b.help=1;return L}
-function ready(L,b,def){const r=L.rnd;Object.assign(b,{fw:.35,G:0,on:null,man:null,mv:null,eng:0,lost:null,help:0,think:0,hr:r()});
-  if(!def){b.hand=r()*2-1;b.lag=.15-.05*sk(b.k.aw)+.05*r()}else Object.assign(b,{lag:.17-.05*sk(b.k.fs)+.06*r(),ext:b.role==='dl'||b.role==='lb'?1:0,beat:0,stone:0,va:0,vl:0,side0:r()<.5?1:-1,next:L.t+(L.pass?.75:1)+.5*r(),pick:r()})}
+  for(const b of o.B)if(!b.man)b.help=1;assign(o,L);return L}
+// the play call: a man to block, and the track to him
+function assign(o,L){if(L)L.aimK=o.aimK;if(o.assign)for(const[b,a]of o.assign){if(b.on||!o.B.includes(b))continue;b.man=a.man||null;b.path=a.path||null;b.sure=a.man?1:0;b.help=1}}
+function ready(L,b,def){const r=L.rnd;Object.assign(b,{fw:.35,G:0,on:null,man:null,path:null,sure:0,far:b.far||0,mv:null,eng:0,lost:null,help:0,think:0,hr:r()});
+  if(!def){b.hand=r()*2-1;b.lag=.15-.05*sk(b.k.aw)+.05*r()}else Object.assign(b,{lag:.17-.05*sk(b.k.fs)+.06*r()+(b.hold||0),ext:b.role==='dl'||b.role==='lb'?1:0,beat:0,stone:0,va:0,vl:0,side0:r()<.5?1:-1,next:L.t+(L.pass?.75:1)+.5*r(),pick:r()})}
 // the pass was caught: the same men now block for a runner downfield
-function turn(L,o){Object.assign(L,{pass:false,air:0,S:o.S,R:o.R,B:o.B,D:o.D,win:null});for(const T of o.D){if(!L.B.some(b=>b.on===T)){T.ext=0;T.eng=0;T.mv=null}T.lag=0}for(const b of o.B){if(!b.on)b.man=null;b.help=1;b.lag=0}}
+function turn(L,o){Object.assign(L,{pass:false,air:0,S:o.S,R:o.R,B:o.B,D:o.D,win:null});for(const T of o.D){if(!L.B.some(b=>b.on===T)){T.ext=0;T.eng=0;T.mv=null}T.lag=0}for(const b of o.B){if(!b.on)b.man=null;b.help=1;b.lag=0;b.path=null;b.sure=0}assign(o,L)}
 function stop(L){L.dead=1;for(const b of L.B)b.on=b.man=null;for(const T of L.D){T.mv=null;T.eng=0;if(L.S.ball)T.ext=0}}
 const flip=(L,b)=>{if(!b.mv||b.mv.k!=='spin')return false;const a=(L.t-b.mv.t)/b.mv.M.dur;return a>.22&&a<.72};
 function run(set,seed){const L=create(set,seed);while(!L.result)step(L);return L}
