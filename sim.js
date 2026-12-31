@@ -162,13 +162,16 @@ function step(S,fight){
     else if(!S.contact&&S.t>3.2||S.contact&&S.t-S.contact>3)S.result={kind:S.contact?'standing':'away',yards:S.contact?y:0,hits:S.hits.length};
     if(S.result)S.endT=S.t}
 }
-function openEnd(S){const R=S.R,end=(kind,x)=>{S.result={kind,x,d:R.d,hits:S.hits.length};S.endT=S.t};S.far=Math.max(S.far,R.x);
+// Forward progress (NFL Rule 3): the ball is dead where his advance ended, even if opponents then push or carry him backward. It counts from the hit that starts it.
+// If he shakes loose it is forgotten, so ground he gives up by running backward himself is really lost. A receiver hit as he comes down with the ball keeps the spot of the catch.
+function openEnd(S){const R=S.R,end=(kind,x)=>{const a=S.adv===undefined?x:Math.max(x,S.adv);S.result={kind,x:a,back:(a-R.x)/YD,d:R.d,hits:S.hits.length};S.endT=S.t};S.far=Math.max(S.far,R.x);
+  if(S.live)S.adv=S.contact?Math.max(S.adv===undefined?S.caught&&S.contact-S.caught.t<.35?S.caught.x:-1e9:S.adv,R.x):undefined;
   if(R.down)return end('down',R.x);
   if(S.box&&(R.d<S.box[0]-2||R.d>S.box[1]+2))return end('out',R.x);
   if(S.goal&&R.x>=S.goal)return end('score',S.goal);
   const holding=S.tacklers.some(T=>T.grip>0);
   if(S.contact&&!holding&&mag(R)<.35&&S.t-S.contact>.45){S.contact=0;S.push=0;S.broke++}                       // he is loose again
-  else if(S.contact&&holding&&S.t-S.contact>3)end('stopped',S.far)}                                            // held up: forward progress
+  else if(S.contact&&holding&&S.t-S.contact>3)end('stopped',S.live?R.x:S.far)}                                            // held up: forward progress
 // hands in the wrong place only become a foul if he keeps hold and uses them
 function illegal(S,T,dt){const R=S.R,held=S.t-T.hit;if(R.down)return;
   if(T.mask){R.wx+=(T.x-R.x>0?1:-1)*2.2*dt;if(held>.16)flag(S,'mask',T)}                                         // turning his head turns the rest of him

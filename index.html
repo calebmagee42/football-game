@@ -173,7 +173,7 @@ const ROSTER=[['12',218,7.8,1,{...K(56,64,74,64,78),ac:78,arm:76,qa:74}],['64',3
   ['44',246,7.5,2,K(84,80,50,66,74,B_(64,82,78,70,76,72))],['87',260,7.4,3,K(82,76,45,74,70,B_(72,80,78,66,72,70))],['50',246,7.3,1,D_(82,78,72,62,66,P_(72,56,72,78))],['3',198,6.8,3,K(50,60,60,60,72)],['6',204,6.8,1,K(50,60,60,60,72)]];
 const REF=20;
 class Man{constructor(row,x,y,role,extra){const[num,m,sp,skin,k]=ROSTER[row],def=row>7&&row<16||row===18||row===19||row===21||row===24;
-    Object.assign(this,{row,num,m,k,skin,def,role,hn:HANDS[num]||62,cv:COVER[num]||50,rt:ROUTES[num]||50,ox:0,oy:0,top:sp*(role==='wr'?1.1:role==='rb'?1.04:sp>7?1.075:1)*8,x,d:y,z:0,vx:0,vd:0,vz:0,tx:0,td:0,wx:0,wd:0,phase:R()*8,down:0,downT:0,hitT:-9,face:def?-1:1,side:0,load:0,legs:1,grip:0,ready:0,...extra})}
+    Object.assign(this,{row,num,m,k,skin,def,role,hn:HANDS[num]||62,cv:COVER[num]||50,rt:ROUTES[num]||50,ox:0,oy:0,top:sp*(role==='wr'?1.1:role==='rb'?1.01:sp>7?1.075:1)*8,x,d:y,z:0,vx:0,vd:0,vz:0,tx:0,td:0,wx:0,wd:0,phase:R()*8,down:0,downT:0,hitT:-9,face:def?-1:1,side:0,load:0,legs:1,grip:0,ready:0,...extra})}
   get y(){return this.d}set y(v){this.d=v}get vy(){return this.vd}set vy(v){this.vd=v}get left(){return(this.face<0)!==!!(S&&S.L&&Line.flip(S.L,this))}}
 const man=(...a)=>new Man(...a);
 // what has been called. force is only for tests: it fixes the defense.
@@ -396,7 +396,7 @@ function engage(r,tacklers,pocket){
   if(S.L)Line.turn(S.L,o);else{S.L=Line.attach(o,seed);if(S.open_field)Line.turn(S.L,o)}
   S.L.refs=S.sim.refs;
   S.acc=0;S.seenDust=S.seenHits=0}
-function catchIt(r){if(!M)stats.caught++;S.runner=r;S.phase='run';S.steer=0;S.cheer=.8;S.ball=null;engage(r,defense(),0);
+function catchIt(r){if(!M)stats.caught++;S.runner=r;S.phase='run';S.steer=0;S.cheer=.8;S.ball=null;engage(r,defense(),0);S.sim.caught={x:r.x,t:S.sim.t};
   for(let i=0;i<14;i++)S.dust.push({x:PX(r.x),y:PY(r.y)-14,vx:(R()-.5)*70,vy:-R()*50,life:.6,hot:1})}
 // The ball comes down where the throw put it. A receiver with room only has to reach it. With a man on him it is a fight for the ball:
 // how much of the defender is really there (how near the ball, in front or behind, whether he has seen it) and his coverage, against the receiver's hands and how far he has to stretch.
@@ -434,14 +434,14 @@ function ruling(){
     if(x<=OWN){if(!flip&&S.ret.from>OWN+40&&r.kind!=='kneel')return{msg:'SAFETY',sub:'TWO POINTS FOR '+(by?'YOU':'THE CPU'),by,x,y:0,safety:1};return{msg:r.kind==='kneel'?'TOUCHBACK':name||'FUMBLE!',sub:'DOWN IN THE END ZONE: TOUCHBACK',by,x,y:0,tb:1}}
     if(flip)return{msg:'FUMBLE!',sub:who+' FALL'+(by?'S':'')+' ON IT '+at,by,x,y:0,first:back};
     return h==='ko'||h==='punt'?{msg:run+' YARD RETURN',sub:'DOWN '+at,by,x,y:run,first:back}:{msg:name,sub:(run?'RETURNED '+run+' YARD'+(run>1?'S':'')+' TO ':'DOWN AT ')+at.slice(3),by,x,y:run,first:back}}
-  const sack=m.pocket&&x<LOS,y=gained(x),need=x>=GAIN,stop=r.kind==='out',THEY=M?'THEY':'YOU',far=Math.max(1,gained(GOAL)),out=o=>({x,y,by,...o});
+  const sack=m.pocket&&x<LOS,y=gained(x),need=x>=GAIN,pushed=r.back>=1,stop=r.kind==='out'&&!pushed,THEY=M?'THEY':'YOU',far=Math.max(1,gained(GOAL)),out=o=>({x,y,by,...o});
   if(score)return out(tr?{msg:'IT IS GOOD!',sub:'TWO POINTS',td:1}:{msg:'TOUCHDOWN!',sub:(M?'THEY SCORE FROM ':'')+far+' YARD'+(far>1?'S':'')+(M?'':far>39?' TO THE HOUSE':' FOR THE SCORE'),y:far,td:1});
   if(x<OWN&&!tr)return out({msg:'SAFETY',sub:'TWO POINTS FOR '+(M?'YOU':'THE CPU'),safety:1});
   if(tr)return out({msg:'NO GOOD',sub:'STOPPED SHORT'});
   const left=Math.max(0,(GAIN-x)/YD),l=left<.5?'INCHES':Math.max(1,Math.round(left));
   if(r.kind==='fumble')return out({msg:'FUMBLE!',sub:THEY+' GOT IT BACK: '+yards(y)+(need?' AND FIRST DOWN':''),first:need,stop});
   if(sack)return out({msg:'SACKED',sub:yards(y),stop,sack:1});
-  return out({msg:yards(y),sub:(stop?'OUT OF BOUNDS: ':r.kind==='stopped'?'HELD UP: ':'')+(need?'FIRST DOWN'+(M?'':'!'):l+' TO GO'),first:need,stop})}
+  return out({msg:yards(y),sub:(stop?'OUT OF BOUNDS: ':pushed?'FORWARD PROGRESS: ':r.kind==='stopped'?'HELD UP: ':'')+(need?'FIRST DOWN'+(M?'':'!'):l+' TO GO'),first:need,stop})}
 // the same play with the flag enforced. Fouls before the ball changed hands go against the original down; later ones come off the end of the return.
 function enforced(f,c){const n=f.k==='hold'?10:15,me=G.poss,fwd=x=>Math.min(GOAL-4,x+Math.min(n*YD,(GOAL-x)/2)),by=c.by===undefined?me:c.by;
   if(f.era===0&&!G.ko){
@@ -468,8 +468,8 @@ function post(c){if(!c.by&&!S.kick&&!S.ret&&!c.replay&&G.poss===0&&(S.kind==='ru
 function physics(dt){
   const m=S.sim,near=m.contact&&m.t-m.contact<.09;S.acc+=dt*(near&&!calm?.35:1);
   while(S.acc>=Sim.DT){S.acc-=Sim.DT;Line.step(S.L,0,(S.fight||S.burst>S.t)&&gripped()?1:0);if(m.ball&&!S.popT)S.popT=S.t;
-    if((S.phase==='run'||S.phase==='live')&&!m.result&&!m.ball){S.prog=gripped()?Math.max(S.prog===undefined?-1e9:S.prog,m.R.x):undefined;if(S.phase==='run'&&S.prog!==undefined&&m.R.x<S.prog-28){m.result={kind:'stopped',x:S.prog,d:m.R.d,hits:m.hits.length};m.endT=m.t}
-      if(!m.result&&m.R.x<42){m.result={kind:'out',x:41,d:m.R.d,hits:m.hits.length};m.endT=m.t}}   // driven back in a tackler's arms: forward progress is where it stopped
+    if((S.phase==='run'||S.phase==='live')&&!m.result&&!m.ball){const held=gripped()&&m.adv!==undefined;if(held&&m.R.x<m.adv-20){m.result={kind:'stopped',x:m.adv,back:(m.adv-m.R.x)/YD,d:m.R.d,hits:m.hits.length};m.endT=m.t}
+      if(!m.result&&m.R.x<42){m.result={kind:'out',x:held?Math.max(41,m.adv):41,back:held?(m.adv-41)/YD:0,d:m.R.d,hits:m.hits.length};m.endT=m.t}}   // driven back in a tackler's arms: forward progress is where it stopped
     if(m.result&&m.result.scoop&&S.phase!=='over'&&!G.try){const p=m.result.who;S.popT=0;if(p.def)carryBack(p,'fum');else{stash(1);for(const q of S.all){q.runner=0;if(q!==p)q.ball=0;if(q.down&&!q.fallTo)q.fallTo=q.tx||1.5}S.kick=null;normal();free_(p)}return}
     if(m.result&&S.phase!=='over')whistle()}
   tag();
