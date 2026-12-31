@@ -1,10 +1,10 @@
 // The rules of the game: score, downs, drives and both clocks. No drawing and no physics in here.
 // Every team looks upfield in its own direction: 120 is its own goal line, 920 the one it attacks, 8 units a yard. Team 0 is you, team 1 the computer.
 const Drive=(()=>{
-const OWN=120,GOAL=920,YD=8,QUARTER=180,PLAY=25,KICK=400,FREE=280,TOUCHBACK=280,KICKBACK=320;
+const OWN=120,GOAL=920,YD=8,QUARTER=180,PLAY=25,KICK=400,FREE=280,TOUCHBACK=280,KICKBACK=400;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),turn=x=>OWN+GOAL-x,ord=n=>['1ST','2ND','3RD','4TH'][n-1];
 function fresh(rnd=Math.random){const G={q:1,clock:QUARTER,pc:PLAY,run:0,score:[0,0],first:0,fin:0,over:0,otp:0,card:null,pid:0,to:[3,3],wind:[0,0]};
-  const w=(rnd()+rnd())*8*3.9,a=rnd()*6.283;G.wind=[w*Math.cos(a),w*Math.sin(a)];kickoff(G,1);return G}            // wind in units a second, blowing the same way all game
+  const w=(rnd()+rnd())*8*3.9,a=rnd()*6.283;G.wind=[w*Math.cos(a),w*Math.sin(a)];kickoff(G,1);return G}            // wind in units a second: the day's wind. blow() in index.html makes it gust
 // the ball is teed up: team kicks it to the other side
 function kickoff(G,team,x=KICK){own(G,team,x);G.ko=1}
 function own(G,team,x){G.poss=team;G.los=clamp(x,OWN+4,GOAL-4);G.down=1;G.gain=Math.min(GOAL,G.los+80);G.try=0;G.ko=0;G.run=0;G.pc=PLAY;G.drive={n:0,from:G.los,clock:0}}
@@ -24,7 +24,7 @@ function apply(G,c){
     if(c.replay){G.los=X;return''}
     if(c.td){touchdown(G,by);return''}
     if(c.safety){G.score[1-by]+=2;kickoff(G,by,FREE);return''}
-    give(G,by,c.tb?KICKBACK:X);return''}
+    give(G,by,c.tb?c.tb>1?c.tb:KICKBACK:X);return''}
   if(G.try){
     if(c.replay){G.los=X;return''}
     if(c.td&&by===me)G.score[me]+=2;if(c.good)G.score[me]+=1;finish(G,me);return''}
@@ -59,12 +59,16 @@ function tick(G,dt,playing){
   if((G.q===2||G.q===4)&&G.warned!==G.q&&!G.try&&G.clock<=60&&G.clock>0){G.warned=G.q;if(G.run)G.clock=Math.max(G.clock,59.99);G.run=0;return'warning'}
   return G.clock<=0&&!G.try?'quarter':G.pc<=0?'play':''}
 const names=G=>'YOU '+G.score[0]+', CPU '+G.score[1];
+// between quarters the wind settles somewhere new: hardly at all on a calm day, a good deal on a windy one
+function drift(G,rnd=Math.random){const[x,y]=G.wind,m=Math.hypot(x,y)/3.9,b=()=>rnd()+rnd()+rnd()-1.5,a=b()*(.12+.035*m),k=Math.max(.5,1+b()*(.15+.02*m)),c=Math.cos(a)*k,s=Math.sin(a)*k;G.wind=[x*c-y*s,x*s+y*c]}
+// the teams change ends for the second half. The picture still runs the same way for you, so it is the stadium and its wind that turn round
+const ends=G=>G.q===3||G.q===4?1:0;
 function quarter(G,rnd){
   const[a,b]=G.score,s=names(G);
   if(G.fin||G.q===5||G.q===4&&a!==b){G.fin=1;G.over=1;G.card={msg:a>b?'YOU WIN':a<b?'YOU LOSE':'TIE GAME',sub:'FINAL: '+s,end:1};return}
-  G.clock=QUARTER;G.q++;G.pc=PLAY;G.run=0;
+  G.clock=QUARTER;G.q++;G.pc=PLAY;G.run=0;drift(G,rnd);
   if(G.q===2||G.q===4){G.card={msg:'END OF THE '+ord(G.q-1),sub:s};return}
-  if(G.q===3){G.to=[3,3];kickoff(G,G.first);G.card={msg:'HALFTIME',sub:s};return}
+  if(G.q===3){G.to=[3,3];kickoff(G,G.first);G.card={msg:'HALFTIME',sub:s+': TEAMS SWITCH ENDS'};return}
   kickoff(G,rnd()<.5?0:1);G.otp=0;G.to=[2,2];G.card={msg:'OVERTIME',sub:'TIED '+a+' TO '+b+': BOTH TEAMS GET THE BALL'}}
 const kickYards=G=>Math.round((GOAL-G.los)/YD+17);
 const spot=G=>G.try?'THE TRY':place(G.poss,G.los);
@@ -91,5 +95,5 @@ function scrimmage(G,rnd,Book,run){
   for(const f in F)for(const p of Book.FORMS[f].plays)if(Book.isRun(p)===want){let v=F[f]/Book.FORMS[f].plays.filter(q=>Book.isRun(q)===want).length;
     if(p==='screen')v*=.4;if(far<12&&['verts','dagger','papost','pacross'].includes(p))v*=.15;if(p==='draw'&&(G.gain-G.los)/YD<4)v*=.2;if(p==='iso'&&(G.gain-G.los)/YD<3)v*=2;L.push([v,f,p])}
   let t=rnd()*L.reduce((a,l)=>a+l[0],0);for(const[v,f,p]of L)if((t-=v)<=0)return{form:f,play:p,flip:rnd()<.5};return{form:'spread',play:'insidezone',flip:false}}
-return{names,kickoff,timeout,value,after,place,fresh,own,give,apply,tick,quarter,delay,half,plan,spot,downs,time,quarterName,kickYards,turn,OWN,GOAL,QUARTER,PLAY}})();
+return{names,ends,drift,kickoff,timeout,value,after,place,fresh,own,give,apply,tick,quarter,delay,half,plan,spot,downs,time,quarterName,kickYards,turn,OWN,GOAL,QUARTER,PLAY}})();
 if(typeof module!=='undefined')module.exports=Drive;
