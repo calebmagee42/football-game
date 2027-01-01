@@ -64,7 +64,7 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
   <div class="row" role="group" aria-label="Lighting"><button id="golden_hour" aria-pressed="true">Golden hour</button><button id="night" aria-pressed="false">Night game</button></div>
   <div class="row" role="group" aria-label="Direction of play"><button id="rtl" aria-pressed="true">Play right to left</button><button id="ltr" aria-pressed="false">Left-handed: play left to right</button></div>
   <div class="row"><button id="shut">Back to the game</button><button id="drill">Practice</button><button id="anew">Start a new game</button></div>
-  <p id="help">Practice, above, lets you run any play as often as you like with no clock: choose how much defense you face, and after each throw it tells you how close your aim was. Your game waits for you. Four 3-minute quarters. On offense, pick a formation, then a play. Yellow lines are routes and orange is the run. On defense, pick the call and your team plays it: shaded areas are zones, white lines are man to man and orange is a rusher. For a kick, pull back and let go: the dots show the start of its flight, the white mark is how much power it takes, and the wind will push it. On kickoffs and punts the green part of the power bar lands the ball between the 20 and the goal line in the wind right now. A kickoff that lands short, or goes out of bounds, gives them the ball at the 40; one that flies into the end zone can come out to the 35. Backspin on a punt costs a little distance and usually, but not always, makes the ball check up. Strong wind comes in gusts, and the teams switch ends at halftime. When you are catching a punt, tap for a fair catch, then swipe to run it back. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight. You drive from right to left; the left-handed option below turns the field round.</p>
+  <p id="help">Practice, above, lets you run any play as often as you like with no clock: choose how much defense you face, and after each throw it tells you how close your aim was. Your game waits for you. Four 3-minute quarters. On offense, pick a formation, then a play. Yellow lines are routes and orange is the run. On defense, pick the call and your team plays it: shaded areas are zones, white lines are man to man and orange is a rusher. For a kick, pull back and let go: the dots show the start of its flight, the white mark is how much power it takes, and the wind will push it. On kickoffs and punts the green part of the power bar lands the ball between the 20 and the goal line in the wind right now. A kickoff that lands short, or goes out of bounds, gives them the ball at the 40; one that flies into the end zone can come out to the 35. Backspin on a punt costs a little distance and usually, but not always, makes the ball check up. The wind holds steady during a kick and shifts a little between plays, more when it is strong, and the teams switch ends at halftime. When you are catching a punt, tap for a fair catch, then swipe to run it back. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight. You drive from right to left; the left-handed option below turns the field round.</p>
   <p id="career"></p>
   <p id="size"></p>
 </div></div>
@@ -184,7 +184,7 @@ const gauss=()=>Math.sqrt(-2*Math.log(1-R()*.999))*Math.cos(6.283*R());
 function form(p){const F=G.form||(G.form={}),k=(p.def?1-M:M)+':'+p.num;return F[k]===undefined?F[k]=Math.round(clamp(gauss()*9,-20,20)):F[k]}
 // The computer's defense remembers your last dozen plays, the way a coach would, and leans toward what has been hurting it. It never knows the play you have called.
 function tendency(){const L=(G.seen||[]).slice(-12),o={short:0,deep:0,run:0};let w=1.6;for(const p of L)if(o[p.k]!==undefined)o[p.k]+=w*(p.y>=4?1:.25);for(const k in o)o[k]=clamp(o[k]/10-.12,0,.8)/.8;return o}
-function reset(){face_();
+function reset(){face_();if(G.windAt!==G.pid){G.windAt=G.pid;blow(1.8)}
   LOS=G.los;GAIN=G.gain;M=G.poss;const cpu=M||auto,call=cpu&&plan&&plan.form?plan:book,kick=plan&&plan.kick||'';
   const C=kick?Book.call('tight','curlflat',false):Book.call(call.form,call.play,call.flip),tell=M?null:tendency(),pick=()=>Book.defend(C,force&&force.cover||(kick?'stop':Book.pick(R,(GAIN-LOS)/YD,G.down,tell)),R,force?force.blitz:kick||G.practice&&G.practice.look<2?false:undefined,kick?null:tell),mine=Book.CALLS[dcall],D=M&&!kick?sets[dcall]&&sets[dcall].C===C.play+C.form+C.flip?sets[dcall].D:Book.defend(C,mine.cover,R,mine.blitz):pick(),P={},look=G.practice&&!kick?G.practice.look:2;kind=C.run?'run':'pass';if(!look)D.men={};if(look<2){D.blitz=0;for(const k in D.men)D.men[k].rush=0}
   for(const k in C.men){const m=C.men[k];P[k]=man(ROW[k],LOS+m.x*YD,MID+m.y*YD,k==='Q'?'qb':k==='B'||k==='F'?'rb':'wr',{id:k,job:m.job,wait:m.wait||0,leg:0,route:m.route&&m.route.map(q=>({x:Math.min(LOS+q.x*YD,GOAL+68),y:MID+q.y*YD})),te:k==='Y'||k==='U'})}
@@ -203,9 +203,9 @@ function reset(){face_();
 // ---------- kicks: the ball is a real projectile with drag, wind and an odd bounce ----------
 // Distances are the game's units (8 to a yard) in all directions; h is height off the ground.
 const GRAV=86,DRAG=.12,mph=()=>Math.round(Math.hypot(...air_())/3.9);
-// The wind is never quite still. On a light day it hardly moves; the harder it blows, the more its strength and direction wander, so a kick can be timed.
-const gust={s:0,a:0},GT=4.5,steady=()=>Math.hypot(...G.wind)/3.9,swing=()=>{const m=steady();return[.05+.02*m,.03+.022*Math.max(0,m-4)]};
-function blow(dt){const[s,a]=swing(),k=Math.sqrt(2*dt/GT);gust.s=clamp(gust.s-gust.s*dt/GT+k*s*gauss(),-.65,.9);gust.a=clamp(gust.a-gust.a*dt/GT+k*a*gauss(),-1,1)}
+// The wind holds still from the line-up until the play is over. Between plays it shifts a little: hardly at all on a light day, more the harder it blows.
+const gust={s:0,a:0},GT=4.5,steady=()=>Math.hypot(...G.wind)/3.9,swing=()=>{const m=steady();return[.02+.011*m,.02+.011*Math.max(0,m-4)]};
+function blow(dt){const[s,a]=swing(),k=Math.sqrt(2*dt/GT);gust.s=clamp(gust.s-gust.s*dt/GT+k*s*gauss(),-.3,.3);gust.a=clamp(gust.a-gust.a*dt/GT+k*a*gauss(),-1,1)}
 function air_(){const[x,y]=G.wind,k=(1+gust.s)*(Drive.ends(G)?-1:1),c=Math.cos(gust.a)*k,s=Math.sin(gust.a)*k;return[x*c-y*s,x*s+y*c]}
 // Wind bites harder the harder it blows: 5 mph pushes about a third more than its share, 14 mph twice as much.
 const windNow=()=>{const v=air_(),k=1+Math.hypot(...v)/3.9/14;return[(M?-1:1)*v[0]*k,v[1]*k]};
@@ -533,7 +533,7 @@ function coverage(p,dt,air,to){
 function update(real){
   if(S.replay)return roll(real);
   const was=S.phase==='over'?cast().map(p=>[p.x,p.d,p.phase]):null;
-  const dt=real;S.t+=dt;blow(dt);if(G.practice&&S.phase==='live'&&S.t>9)say('TOO LONG','THE ROUTES ARE OVER');S.pose-=dt;S.cheer=Math.max(0,S.cheer-real);S.shake=Math.max(0,S.shake-real);
+  const dt=real;S.t+=dt;if(G.practice&&S.phase==='live'&&S.t>9)say('TOO LONG','THE ROUTES ARE OVER');S.pose-=dt;S.cheer=Math.max(0,S.cheer-real);S.shake=Math.max(0,S.shake-real);
   tock(real);if(M||auto)cpu(dt);
   let live=S.phase==='live',air=S.phase==='air',run=S.phase==='run',to=S.ball&&S.ball.to,r=S.runner;for(const p of S.all)if(p.hands>0)p.hands-=dt;
   if(S.kick){if(S.phase!=='over')kicking(dt);air=0}live=S.phase==='live';run=S.phase==='run';air=air&&S.phase==='air';r=S.runner;if(S.kick&&S.phase==='air'&&S.L&&!S.L.dead&&S.kick.k!=='ko'){S.acc+=dt;while(S.acc>=Sim.DT){S.acc-=Sim.DT;Line.step(S.L)}}
@@ -764,7 +764,7 @@ function drawBack(){const K=S.kick,b=S.ball,B=lens_(),{W,H,L,c:C,n:N}=B,night=mo
 function gauge(aim){windBox();const x=VW-pad.r-26,y=pad.y+72,H=Math.min(150,VH-y-70),K=S.kick,f=(X,Y,W,h,c)=>{g.fillStyle=c;g.fillRect(X*Z,Y*Z,W*Z,h*Z)};panel(x,y,26,H);const top=y+5,h=H-10;f(x+6,top,14,h*.06,'#7a2c22');f(x+6,top+h*.06,14,h*.94,'#2f3347');const zn=zone_(),Y=p=>top+h*(1-Math.min(1,p)),n=K.ret===undefined?Math.min(1,needs()):0;
   if(zn){f(x+6,Y(1),14,Y(zn.hi)-Y(1),'#7a2c22');f(x+6,Y(zn.hi),14,Y(zn.lo)-Y(zn.hi),'#2f8a4a');f(x+6,Y(zn.ten),14,1,'#9fe0a8');for(const[p,t]of[[zn.lo,'20'],[zn.hi,'G']])if(p<=1&&p>.06){f(x+3,Y(p)-.6,20,1.6,'#fff1d6');const ty=Math.max(top-3,Y(p)-5),tw=width(t,2);f(x-5-tw,ty-2,tw+4,14,'#120f1c');text(t,x-3,ty,2,'#fff1d6',1)}}
   if(aim){const v=h*aim.p,c=zn?aim.p<zn.lo?'#ffd257':aim.p<zn.hi?'#d8ff9a':'#ff7a4a':aim.p>.94?'#ff7a4a':'#ffd257';f(x+(zn?10:6),top+h-v,zn?6:14,v,c);if(zn)f(x+6,top+h-v-1,14,2.4,c)}if(n)f(x+3,top+h-h*n-1,20,2.4,'#fff1d6')}
-function windBox(){const cx=VW-pad.r-74,y=pad.y+72,cy=y+22,W_=mph();panel(cx-30,y,56,steady()>9?62:46);if(W_){const a=Math.atan2(-windNow()[0],windNow()[1]*S.side),c=Math.cos(a),s=Math.sin(a),p=(u,v)=>[(cx-2+c*u-s*v)*Z,(cy-5+s*u+c*v)*Z];g.strokeStyle='#bfe6ff';g.lineWidth=2*Z;g.beginPath();g.moveTo(...p(-10,0));g.lineTo(...p(9,0));g.moveTo(...p(3,-5));g.lineTo(...p(9,0));g.lineTo(...p(3,5));g.stroke()}text(W_?W_+' MPH':'CALM',cx-2,y+34,2,'#fff1d6',.5);if(steady()>9)text('GUSTY',cx-2,y+51,2,'#ffc452',.5)}
+function windBox(){const cx=VW-pad.r-74,y=pad.y+72,cy=y+22,W_=mph();panel(cx-30,y,56,46);if(W_){const a=Math.atan2(-windNow()[0],windNow()[1]*S.side),c=Math.cos(a),s=Math.sin(a),p=(u,v)=>[(cx-2+c*u-s*v)*Z,(cy-5+s*u+c*v)*Z];g.strokeStyle='#bfe6ff';g.lineWidth=2*Z;g.beginPath();g.moveTo(...p(-10,0));g.lineTo(...p(9,0));g.moveTo(...p(3,-5));g.lineTo(...p(9,0));g.lineTo(...p(3,5));g.stroke()}text(W_?W_+' MPH':'CALM',cx-2,y+34,2,'#fff1d6',.5)}
 const shade=()=>{if(S.fade>0){g.globalAlpha=Math.min(1,S.fade/.3);g.fillStyle='#0d0b16';g.fillRect(0,0,VW*Z,VH*Z);g.globalAlpha=1}};
 function draw(){
   if(S.back&&!S.replay){drawBack();shade();return}
@@ -871,7 +871,7 @@ function lesson(p,a,dur){const q=Object.assign(Object.create(Object.getPrototype
 // ---------- between plays: clocks, quarters, and who calls what ----------
 let idle=0,cardT=0,early=0;
 function next(){
-  if(G.practice){drill();reset();return calling(false)}
+  if(G.practice){G.pid++;drill();reset();return calling(false)}
   if(G.over){G=Drive.fresh();plan=null;G.card={msg:'KICKOFF',sub:'THE CPU KICKS, YOU RETURN IT'};cardT=0;return open_()}
   if(G.card){G.card=null;if(G.poss===1||auto)plan=null;return open_()}
   if(G.fin||G.clock<=0&&!G.try){Drive.quarter(G,R);cardT=0;plan=null;if(G.over)record_();else reset();return}
