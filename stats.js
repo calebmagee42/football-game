@@ -12,7 +12,7 @@ const clock=s=>{s=Math.round(s);return(s/60|0)+':'+String(s%60).padStart(2,'0')}
 // one row for each thing worth comparing: name, what to print for each team, and the two sizes for the bar. less: the smaller number is the better one
 function compare(B){const T=[totals(B,0),totals(B,1)],r=(n,say,size,less)=>({n,say:T.map(say),size:T.map(size||say),less:!!less});
   return[r('Total yards',t=>t.yards),r('Passing yards',t=>t.passY),r('Rushing yards',t=>t.rushY),r('Yards per play',t=>per(t.yards,t.plays).toFixed(1),t=>per(t.yards,t.plays)),r('First downs',t=>t.first),
-    r('Third downs',t=>t.thirdOk+' of '+t.third,t=>per(t.thirdOk,t.third)),r('Sacks',t=>t.sacks),r('Turnovers',t=>t.to,0,1),r('Penalties',t=>t.pen+', '+t.penY+' yd',t=>t.penY,1),r('Time with the ball',t=>clock(t.top),t=>t.top)]}
+    r('Third downs',t=>t.thirdOk+' of '+t.third,t=>per(t.thirdOk,t.third)),r('Sacks',t=>t.sacks),r('Turnovers',t=>t.to,0,1),r('Penalties',t=>t.pen+', '+t.penY+' yd',t=>t.penY,1),{...r('Missed calls',t=>t.miss||0),even:1},r('Time with the ball',t=>clock(t.top),t=>t.top)]}
 const n_=(n,w)=>n+' '+w+(n===1?'':'s');
 // the lines worth reading for one team: everyone who threw, and the best of the rest
 function leaders(B,team){const M=men(B,team),best=(f,by,n)=>M.filter(m=>m.s[f]).sort((a,b)=>(b.s[by]||0)-(a.s[by]||0)||b.s[f]-a.s[f]).slice(0,n),x=(v,w)=>v?', '+v+' '+w:'',L=[];

@@ -238,7 +238,7 @@ function collide(S,T,h,nx,nd){
   const kt=(h-COM*Math.cos(mag(T)))/INERTIA*.8;T.wx-=nx*Jt*kt;T.wd-=nd*Jt*kt;
   if(h>7&&h<13)R.vz+=Jr*(big?.75:.38);if(big&&h>7)T.vz+=Jt*.3;if(R.vz>0)R.z=Math.max(R.z,.01);
   T.hit=S.t;T.hc=clamp(h,3.5,16);const strip=T.style==='strip',W=1+.14*sk(T.k.wr);T.arms=(big?95:strip?230:330)*sq*W;T.grip=big?.12*sq:clamp((strip?.8:GRIP)*sq*W-(rv>120?.25:0),0,1.2);if(turned||armed)T.grip*=turned?1-S.slip*.6:.7;R.hitT=T.hitT=S.t;R.hitD={x:nx,d:nd,p:Jr};
-  if(T.grip>0&&!big&&h>13){const w=loss(T.k.di,S);if(nx<.35)T.mask=T.hand<RISK.mask*w*(strip?1.4:1)*(S.open?.6:1);else T.collar=T.hand<RISK.collar*w*(S.open?.2:1)}   // in the game far more tackles come from behind, so the rate per grab is lower
+  if(T.grip>0&&!big&&h>13){const w=loss(T.k.di,S);if(nx<.35)T.mask=T.hand<RISK.mask*w*(strip?1.4:1)*(S.open?.25:1);else T.collar=T.hand<RISK.collar*w*(S.open?.2:1)}   // in the game far more tackles come from behind, so the rate per grab is lower
   if(T.style==='wrap'&&T.height==='waist'&&nx>-.1)T.hip=T.drop<RISK.hip*loss(T.k.di,S);
   if(T.headDown&&rv>70)flag(S,'head',T);
   if(!S.contact){S.contact=S.t;S.contactX=R.x}
