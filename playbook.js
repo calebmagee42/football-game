@@ -29,6 +29,8 @@ const PLAYS={
   iso:{name:'Iso',run:'iso',aim:1.6},
   duo:{name:'Duo',run:'duo',aim:.8},
   draw:{name:'Draw',run:'draw',aim:0},
+  // the quarterback keeps these two; they are called from the Special tab, out of two tight ends
+  sneak:{name:'QB Sneak',run:'sneak',aim:0,keep:1},kneel:{name:'Kneel',run:'kneel',aim:0,keep:1},
   slantflat:{name:'Slant Flat',X:r('slant'),H:r('flat'),Y:r('flat'),Z:r('slant'),F:r('arrow',{side:1}),B:r('check',{side:-1}),in:{iform:{Y:r('seam'),B:BLOCK}}},
   smash:{name:'Smash',X:r('hitch'),H:r('corner'),Y:r('corner'),Z:r('hitch'),B:r('check',{side:1})},
   verts:{name:'Four Verticals',X:r('go'),H:r('seam'),Y:r('seam'),Z:r('go'),B:r('check',{side:-1})},
@@ -49,7 +51,7 @@ const isRun=k=>!!PLAYS[k].run;
 function call(form,play,flip){
   const f=FORMS[form],p=PLAYS[play],s=flip?-1:1,over=p.in&&p.in[form]||{},men={},side=y=>Math.sign(y)||1;
   // in the shotgun the back stands beside the quarterback, on the far side of where he is going
-  men.Q={x:f.gun?-6.75:-2.7,y:0};men.B=f.gun?{x:-7,y:(p.run?-1:p.B&&p.B.side||p.fake||1)*s*2.3}:{x:-7.6,y:0};
+  men.Q={x:f.gun?-6.75:play==='kneel'?-2:-2.7,y:0};men.B=f.gun?{x:-7,y:(p.run?-1:p.B&&p.B.side||p.fake||1)*s*2.3}:{x:-7.6,y:0};
   if(p.run==='draw')men.B.y=s*2.3;
   for(const k in f.men)men[k]={x:f.men[k][0],y:f.men[k][1]*s};
   for(const k in men){if(k==='Q')continue;const m=men[k],j=over[k]||p[k];
@@ -108,7 +110,7 @@ function defend(C,cover,rnd,force,tell){
 // line: the five linemen left to right with their spots; dl and lb: the front as it stands
 function blocks(C,off,dl,lb,los,mid){
   const s=Math.sign(C.aim)||C.s,at=p=>(p.d-mid)*s,out=new Map,set=(b,o)=>{if(b)out.set(b,o)},OL=off.ol.slice().sort((a,b)=>at(b)-at(a)),ends=dl.slice().sort((a,b)=>at(b)-at(a)),
-    TE=[off.Y,off.U].filter(b=>b&&Math.abs(b.d-mid)<70),edge=ends[0],how=C.run==='draw'?'zone':C.run;
+    TE=[off.Y,off.U].filter(b=>b&&Math.abs(b.d-mid)<70),edge=ends[0],how=C.run==='sneak'?'duo':['draw','kneel'].includes(C.run)?'zone':C.run;
   // OL[0] is the play side tackle, OL[4] the back side one
   const pull=(b,d,man)=>set(b,{path:[{x:los-24,d:lerp(b.d,mid+s*d,.3)},{x:los-23,d:mid+s*d}],man});
   const backers=lb.slice().sort((a,b)=>at(b)-at(a)),fit=(B,T,lean)=>{         // cheapest one-to-one matching

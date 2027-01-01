@@ -7,7 +7,7 @@ function fresh(rnd=Math.random){const G={q:1,clock:QUARTER,pc:PLAY,run:0,score:[
   const w=(rnd()+rnd())*8*3.9,a=rnd()*6.283;G.wind=[w*Math.cos(a),w*Math.sin(a)];kickoff(G,1);return G}            // wind in units a second: the day's wind. blow() in index.html makes it gust
 // the ball is teed up: team kicks it to the other side
 function kickoff(G,team,x=KICK){own(G,team,x);G.ko=1}
-function own(G,team,x){G.poss=team;G.los=clamp(x,OWN+4,GOAL-4);G.down=1;G.gain=Math.min(GOAL,G.los+80);G.try=0;G.ko=0;G.run=0;G.pc=PLAY;G.drive={n:0,from:G.los,clock:0}}
+function own(G,team,x){G.poss=team;G.los=clamp(x,OWN+4,GOAL-4);G.down=1;G.gain=Math.min(GOAL,G.los+80);G.try=0;G.ko=0;G.run=0;G.pc=PLAY;G.tempo=0;G.drive={n:0,from:G.los,clock:0}}
 // the ball changes hands. In overtime both teams get it once, then the first lead wins.
 function give(G,team,x){own(G,team,x);if(G.q===5){if(G.otp>=2&&G.score[0]!==G.score[1]){G.fin=1;return}G.otp++}}
 function half(x,y){return Math.max(x-y*YD,OWN+(x-OWN)/2)}                                                 // a penalty near your own goal line only goes half the distance
@@ -50,13 +50,15 @@ function timeout(G,team){if(!G.to[team]||G.try||G.ko)return false;G.to[team]--;G
 function value(G,team){const s=G.score[team]-G.score[1-team];let e;if(G.ko)e=-1;else if(G.try)e=.95;else{const to=(G.gain-G.los)/YD;e=-.4+(G.los-OWN)/800*6-(G.down-1)*(.35+.05*Math.min(to,16))-(G.down===4?.6:0)-(to-10)*.05}return s+(G.poss===team?e:-e)}
 const after=(G,c)=>{const H=JSON.parse(JSON.stringify(G));apply(H,c);return H};
 function delay(G){G.los=clamp(half(G.los,5),OWN+4,GOAL-4);G.pc=PLAY;G.run=0;if(G.ko)G.los=KICK-40;G.card={msg:'DELAY OF GAME',sub:'THE PLAY CLOCK RAN OUT: 5 YARDS BACK'}}
+// the defense took too long to call its play: five yards, and a first down only if that is far enough
+function late(G){const n=Math.min(5*YD,(GOAL-G.los)/2);G.los+=n;if(!G.try&&G.los>=G.gain){G.down=1;G.gain=Math.min(GOAL,G.los+80)}G.pc=PLAY;G.run=0;G.card={msg:'DELAY OF GAME',sub:'YOUR DEFENSE WAS NOT SET: '+plural(Math.round(n/YD),'YARD')};return Math.round(n/YD)}
 // time. Returns 'play' when the play clock runs out and 'quarter' when the quarter does.
 function tick(G,dt,playing){
   if(G.fin||G.card)return'';
-  if(!G.try&&(playing&&playing!=='kick'||G.run))G.clock=Math.max(0,G.clock-dt);
+  const was=G.clock;if(!G.try&&(playing&&playing!=='kick'||G.run))G.clock=Math.max(0,G.clock-dt);
   if(playing)return'';
   G.pc=Math.max(0,G.pc-dt);
-  if((G.q===2||G.q===4)&&G.warned!==G.q&&!G.try&&G.clock<=60&&G.clock>0){G.warned=G.q;if(G.run)G.clock=Math.max(G.clock,59.99);G.run=0;return'warning'}
+  if((G.q===2||G.q===4)&&G.warned!==G.q&&!G.try&&G.clock<=60&&G.clock>0){G.warned=G.q;if(was>60)G.clock=Math.max(G.clock,59.99);G.run=0;return'warning'}
   return G.clock<=0&&!G.try?'quarter':G.pc<=0?'play':''}
 const names=G=>'YOU '+G.score[0]+', CPU '+G.score[1];
 // between quarters the wind settles somewhere new: hardly at all on a calm day, a good deal on a windy one
@@ -79,7 +81,8 @@ const downs=G=>G.ko?'KICKOFF':G.try?'THE TRY':ord(G.down)+' AND '+togo(G),time=G
 function plan(G,rnd,Book){
   const me=G.poss,lead=G.score[me]-G.score[1-me],far=(GOAL-G.los)/YD,fg=far+17,to=(G.gain-G.los)/YD,late=G.q>=4,t=G.clock;
   if(G.ko)return{kick:'ko',onside:late&&lead<0&&(t<45||t<100&&lead<-8)};
-  const go=w=>scrimmage(G,rnd,Book,w);
+  const keep=p=>({form:'tight',play:p,flip:false}),go=w=>to<=1&&!G.try&&rnd()<.4?keep('sneak'):scrimmage(G,rnd,Book,w);
+  if(!G.try&&late&&lead>0&&t<=(4-G.down+(G.run?1:0)-G.to[1-me])*20&&G.los>OWN+40)return keep('kneel');
   if(G.try)return late&&[-2,-5,1,-10,5].includes(lead)?go(.45):{kick:'xp'};
   if((G.q===2||late&&lead<=0&&lead>=-3)&&t<8&&fg<=58)return{kick:'fg'};
   if(G.down===4){
@@ -95,5 +98,5 @@ function scrimmage(G,rnd,Book,run){
   for(const f in F)for(const p of Book.FORMS[f].plays)if(Book.isRun(p)===want){let v=F[f]/Book.FORMS[f].plays.filter(q=>Book.isRun(q)===want).length;
     if(p==='screen')v*=.4;if(far<12&&['verts','dagger','papost','pacross'].includes(p))v*=.15;if(p==='draw'&&(G.gain-G.los)/YD<4)v*=.2;if(p==='iso'&&(G.gain-G.los)/YD<3)v*=2;L.push([v,f,p])}
   let t=rnd()*L.reduce((a,l)=>a+l[0],0);for(const[v,f,p]of L)if((t-=v)<=0)return{form:f,play:p,flip:rnd()<.5};return{form:'spread',play:'insidezone',flip:false}}
-return{names,ends,drift,kickoff,timeout,value,after,place,fresh,own,give,apply,tick,quarter,delay,half,plan,spot,downs,time,quarterName,kickYards,turn,OWN,GOAL,QUARTER,PLAY}})();
+return{names,ends,drift,kickoff,timeout,late,value,after,place,fresh,own,give,apply,tick,quarter,delay,half,plan,spot,downs,time,quarterName,kickYards,turn,OWN,GOAL,QUARTER,PLAY}})();
 if(typeof module!=='undefined')module.exports=Drive;

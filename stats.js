@@ -20,7 +20,7 @@ function leaders(B,team){const M=men(B,team),best=(f,by,n)=>M.filter(m=>m.s[f]).
   put('Passing',best('att','att',2),s=>(s.cmp||0)+' of '+s.att+', '+(s.paY||0)+' yd'+x(s.paTD,'TD')+x(s.int,'INT'));
   put('Rushing',best('ru','ruY',2),s=>s.ru+' for '+(s.ruY||0)+' yd'+x(s.ruTD,'TD'));
   put('Receiving',best('rec','reY',3),s=>s.rec+' for '+(s.reY||0)+' yd'+x(s.reTD,'TD'));
-  put('Defense',M.map(m=>({...m,w:(m.s.tk||0)+2*(m.s.sk||0)+4*(m.s.pick||0)+(m.s.pbu||0)})).filter(m=>m.w).sort((a,b)=>b.w-a.w).slice(0,3),s=>n_(s.tk||0,'tackle')+(s.sk?', '+n_(s.sk,'sack'):'')+x(s.pick,'INT')+(s.pbu?', '+s.pbu+' broken up':''));
+  put('Defense',M.map(m=>({...m,w:(m.s.tk||0)+2*(m.s.sk||0)+4*(m.s.pick||0)+(m.s.pbu||0)})).filter(m=>m.w).sort((a,b)=>b.w-a.w).slice(0,3),s=>[s.tk&&n_(s.tk,'tackle'),s.sk&&n_(s.sk,'sack'),s.pick&&s.pick+' INT',s.pbu&&s.pbu+' broken up'].filter(Boolean).join(', '));
   put('Kicking',best('ka','ka',1),s=>[s.fgA?'FG '+(s.fg||0)+' of '+s.fgA:'',s.xpA?'XP '+(s.xp||0)+' of '+s.xpA:''].filter(Boolean).join(', '));
   put('Returns',best('ret','retY',1),s=>s.ret+' for '+(s.retY||0)+' yd'+x(s.retTD,'TD'));
   return L}
