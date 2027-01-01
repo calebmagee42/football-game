@@ -189,7 +189,7 @@ function illegal(S,T,dt){const R=S.R,held=S.t-T.hit;if(R.down)return;
 // after the whistle: how soon he notices, and whether he can still stop
 function pullUp(S,T,dist,dt){const R=S.R,after=S.t-R.touch,notice=(.07+.2*T.slow)*Math.min(2.6,2**((70-T.k.di)/25))*(S.set.flags==='extra'?1.5:1),v=len(T.vx,T.vd);
   if(after>notice)steer(T,0,0,300,dt);const k=Math.min(1,dt*(after>notice?9:15)),a=after>notice?0:T.lunge?TILT[T.height]:.12;T.tx+=(T.vx/(v||1)*a-T.tx)*k;T.td+=(T.vd/(v||1)*a-T.td)*k;T.wx=T.wd=0;
-  if(dist<9&&v>34){T.hit=S.t;T.hc=5;T.wx=T.vx*.06;T.wd=T.vd*.06;R.vx+=T.vx*.3;R.vd+=T.vd*.3;T.vx*=.4;T.vd*=.4;S.hits.push({t:S.t,x:(R.x+T.x)/2,d:R.d,h:6,power:v*T.m/500,rv:v});thud(S,R,2);if(after>(S.open?.36:.28))flag(S,'late',T)}}
+  if(dist<9&&v>34){T.hit=S.t;T.hc=5;T.wx=T.vx*.06;T.wd=T.vd*.06;R.vx+=T.vx*.3;R.vd+=T.vd*.3;T.vx*=.4;T.vd*=.4;S.hits.push({T,t:S.t,x:(R.x+T.x)/2,d:R.d,h:6,power:v*T.m/500,rv:v});thud(S,R,2);if(after>(S.open?.36:.28))flag(S,'late',T)}}
 // two standing bodies cannot share the same ground
 function apart(S){const A=S.all;for(let i=0;i<A.length;i++)for(let j=i+1;j<A.length;j++){const a=A[i],b=A[j];if(a.down||b.down||b.late>0||!a.hitT&&!b.hitT||mag(a)>1||mag(b)>1.1)continue;
   if(!(b.hit||a.hit))continue;const dx=b.x-a.x,dd=b.d-a.d,l=len(dx,dd)||1,o=11-l;if(o<=0)continue;const nx=dx/l,nd=dd/l,w=b.m/(a.m+b.m);
@@ -242,7 +242,7 @@ function collide(S,T,h,nx,nd){
   if(T.style==='wrap'&&T.height==='waist'&&nx>-.1)T.hip=T.drop<RISK.hip*loss(T.k.di,S);
   if(T.headDown&&rv>70)flag(S,'head',T);
   if(!S.contact){S.contact=S.t;S.contactX=R.x}
-  S.hits.push({t:S.t,x:(R.x+T.x)/2,d:R.d,h,power:J*sq/210,rv});S.force=Math.max(S.force,J*sq);
+  S.hits.push({T,t:S.t,x:(R.x+T.x)/2,d:R.d,h,power:J*sq/210,rv});S.force=Math.max(S.force,J*sq);
   // did he land on the ball? it sits chest high in front, and swings a little looser at one point in every stride
   const on=Math.exp(-(((h-12)/3.8)**2))*Math.exp(-((T.spot-.4)**2)*20)*(.65+.35*Math.max(0,-nx)),swing=1+.25*Math.sin(R.phase*Math.PI/4);
   T.punch=Jr*on*swing*(S.fight?1.25:1)*(turned?1.9:1)*(strip?1.45:1)*(1+.35*sk(T.k.st));if(T.punch>HOLD*(1+.45*sk(S.set.bs)))pop(S,nx,nd,Jr,T)}
