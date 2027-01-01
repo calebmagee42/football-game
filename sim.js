@@ -131,8 +131,8 @@ function step(S,fight){
         const rv=(R.vx-T.vx)*nx+(R.vd-T.vd)*nd;let f=130*(sep-7)+15*rv;                    // arms: a stiff, damped link
         const held=S.t-T.hit,hang=Math.sin(Math.min(m,1.5))*clamp(.35+held*1.4,0,1);
         const pull=Math.max(0,f)*mu;S.force=Math.max(S.force,pull);
-        T.grip-=dt*(TIRE+Math.max(0,pull/(T.arms*T.m)-1)*3+(S.fight?.2*R.m/T.m*(1+.3*sk(Q.pw)):0)+(R.vx>40?.15:0))/(1+.2*sk(T.k.wr))*clamp(1.15-mag(R)*1.1,.3,1);
-        if(!R.down){T.rip+=dt*Math.exp(-((T.spot-.4)**2)*20)*(T.style==='strip'?1:.16)*(1+.8*sk(T.k.st))*(S.fight?1.5:1);if(T.rip>.62*(1+.6*sk(Q.bs)))return pop(S,-nx,-nd,14,T)}
+        T.grip-=dt*((spinning(S)?S.slip*2:0)+TIRE+Math.max(0,pull/(T.arms*T.m)-1)*3+(S.fight?.2*R.m/T.m*(1+.3*sk(Q.pw)):0)+(R.vx>40?.15:0))/(1+.2*sk(T.k.wr))*clamp(1.15-mag(R)*1.1,.3,1);
+        if(!R.down){T.rip+=dt*Math.exp(-((T.spot-.4)**2)*20)*(T.style==='strip'?1:.16)*(1+.8*sk(T.k.st))*(S.fight?1.5:1)*(spinning(S)?2:1);if(T.rip>.62*(1+.6*sk(Q.bs)))return pop(S,-nx,-nd,14,T)}
         const lim=520*mu;const F=clamp(f*mu,-lim,lim);
         R.vx-=F/R.m*nx*dt;R.vd-=F/R.m*nd*dt;T.vx+=F/T.m*nx*dt;T.vd+=F/T.m*nd*dt;
         const tv=-(R.vx-T.vx)*nd+(R.vd-T.vd)*nx,q=clamp(16*tv*mu,-lim,lim);                       // arms on both sides stop him sliding around
@@ -151,10 +151,10 @@ function step(S,fight){
   if(!load&&S.wear)S.wear=Math.max(0,S.wear-dt*2);R.load=load;R.legs=legs;const m=mag(R),up=clamp(1-m/1.05,0,1),power=(1+S.fight*.6)*(1+.4*sk(Q.pw))*legs/(1+load*2.6);
   if(!R.down){
     apart(S);
-    dodge(S);const cut=S.t<S.cutT+.17&&!S.contact;if(R.z<.8)if(S.live&&!S.pocket&&!load&&!cut&&m<.6)gait(R,R.want,R.wantD||0,dt,S.drive?S.drive/200:1.1);else steer(R,R.want+(cut?S.cutX:0),(cut?S.cutD:0)+(R.wantD||0),(130*power*(S.open&&!load?2.4:1)+(cut?420:0)+(load?0:S.drive||0))*up,dt);
+    if(arming(S))shove(S,dt);dodge(S);const cut=S.t<S.cutT+.17&&!S.contact;if(R.z<.8)if(S.live&&!S.pocket&&!load&&!cut&&m<.6)gait(R,R.want,R.wantD||0,dt,S.drive?S.drive/200:1.1);else steer(R,R.want+(cut?S.cutX:0),(cut?S.cutD:0)+(R.wantD||0),(130*power*(S.open&&!load?2.4:1)+(cut?420:0)+(load?0:S.drive||0))*up,dt);
     const ft=46*support(R)*up*dt;R.vx+=R.tx*ft;R.vd+=R.td*ft;                                               // stumbling: the feet chase the lean
     const tire=8+17*Math.min(1.5,S.t-S.contact)+Math.max(0,R.vx)*.07;R.wx+=pullX*tire*dt;R.wd+=pullD*tire*dt;   // hanging weight wears him down
-    const w=tip(R,dt,R.want?.12:0,0,19*(1+.4*sk(Q.bl))*(1+S.fight*.25)*support(R)*legs/(1+load*1.25)/(1+(S.wear||0)*1.7*(1-.45*sk(Q.bl))));
+    const w=tip(R,dt,R.want?.12:0,0,(S.dive?0:19)*(1+.4*sk(Q.bl))*(1+S.fight*.25)*support(R)*legs/(1+load*1.25)/(1+(S.wear||0)*1.7*(1-.45*sk(Q.bl))));
     // down by contact: his backside (tipping back) or knee and elbow (tipping forward) is on the grass, so the play is dead right there. In the game this holds even if he shook the tackler off first and fell a moment later
     const n=mag(R),back=R.tx<-.35*n;if(n>=(back?.95:1.08)&&R.z<1.5&&(S.open||S.contact)){R.down=1;R.touch=S.t;S.spot=R.x;S.spotD=R.d;for(const T of S.tacklers)if(T.grip>0){if(T.collar&&!S.pocket)flag(S,'collar',T);if(T.hip)flag(S,'hip',T)}R.vz=0;R.z=0;thud(S,R,2)}}
   else{const n=mag(R);tip(R,dt,0,0,0);const k=mag(R);if(k<n&&k>0){R.tx*=n/k;R.td*=n/k}R.vz=0}                      // once down he settles, he never bounces back up
@@ -196,8 +196,20 @@ function apart(S){const A=S.all;for(let i=0;i<A.length;i++)for(let j=i+1;j<A.len
   a.x-=nx*o*w*.5;a.d-=nd*o*w*.5;b.x+=nx*o*(1-w)*.5;b.d+=nd*o*(1-w)*.5;const v=(b.vx-a.vx)*nx+(b.vd-a.vd)*nd;if(v<0){a.vx+=nx*v*w;a.vd+=nd*v*w;b.vx-=nx*v*(1-w);b.vd-=nd*v*(1-w)}}}
 function shoulderAt(b,h){const m=mag(b),k=m?Math.sin(m)*h/Math.max(.35,Math.cos(m))/m:0;return{x:b.x+clamp(b.tx*k,-15,15),d:b.d+clamp(b.td*k,-15,15)}}
 // the runner's cut: a planted foot and a shove across the tackler's path, to the side he is already overrunning
-function dodge(S){const R=S.R;if(S.cutT>=0&&!(S.open&&S.t-S.cutT>.7))return;for(const T of S.tacklers){if(T.late>0||T.hit||T.missed)continue;const x=R.x-T.x,d=R.d-T.d,l=len(x,d),vx=T.vx-R.vx,vd=T.vd-R.vd,c=(vx*x+vd*d)/l;
+function dodge(S){const R=S.R;if(S.t<(S.spinT||-9)+.5)return;if(S.cutT>=0&&!(S.open&&S.t-S.cutT>.7))return;for(const T of S.tacklers){if(T.late>0||T.hit||T.missed)continue;const x=R.x-T.x,d=R.d-T.d,l=len(x,d),vx=T.vx-R.vx,vd=T.vd-R.vd,c=(vx*x+vd*d)/l;
   if(c>10&&T.lunge&&T.lunge!==T.beat){S.cutT=S.t;T.beat=T.lunge;const cross=vx*d-vd*x,side=S.open&&R.wantD?Math.sign(x*R.wantD)||1:Math.abs(cross)>40?Math.sign(cross):R.phase%8<4?1:-1,v=Math.max(0,S.set.el-CUT0)*CUT;S.cutX=-d/l*side*v*.6;S.cutD=x/l*side*v;return}}}
+// Moves the runner chooses (live game only). Each one is a push, a turn or a fall that the same physics then has to live with, and each takes wind he also needs for fighting and the next move.
+// juke: a hard step to one side. spin: for a moment a hit lands at a glance and hands slide off, but the ball is loose. arm: a straight arm into the nearest man who comes in high. dive: he throws himself forward, and that is the end of the run.
+const MOVES={juke:[.2,.7],spin:[.28,.95],arm:[.22,.8],dive:[0,9]};
+function act(S,k,side){const R=S.R,M=MOVES[k];if(R.down||S.result||S.ball||S.pocket||S.dive||S.t<(S.actT||0))return 0;const held=S.tacklers.some(T=>T.grip>0);if(k==='juke'&&held||k==='dive'&&held&&mag(R)>.6)return 0;
+  const near=S.tacklers.filter(T=>!T.down&&!T.ext&&!T.hit).sort((a,b)=>len(a.x-R.x,a.d-R.d)-len(b.x-R.x,b.d-R.d))[0],wind=.55+.45*S.stamina;S.stamina=Math.max(0,S.stamina-M[0]);S.actT=S.t+M[1];S.act={k,t:S.t};
+  if(k==='juke'){if(!side)side=near?Math.sign(R.d-near.d)||1:1;if(S.box){if(R.d<S.box[0]+14)side=1;if(R.d>S.box[1]-14)side=-1}S.cutT=S.t;S.cutX=-Math.max(0,R.vx)*.25;S.cutD=side*(50+Math.max(0,S.set.el-CUT0)*.9)*wind;S.act.side=side}
+  if(k==='spin'){S.spinT=S.t;S.slip=clamp(.36*(1+.3*sk(S.set.el))*wind,.1,.6)}
+  if(k==='arm'){S.armT=S.t;S.push_=760*(1+.45*sk(S.set.pw))*wind}
+  if(k==='dive'){S.dive=S.t;R.wx+=5.2;R.vx+=16;R.vz=16;R.z=Math.max(R.z,.01)}return 1}
+const spinning=S=>S.t<(S.spinT||-9)+.42,arming=S=>S.t<(S.armT||-9)+.55;
+function shove(S,dt){const R=S.R;let T=null,b=17;for(const o of S.tacklers){if(o.down||o.ext||o.hit||o.late>0||o.lunge&&o.height==='legs')continue;const l=len(o.x-R.x,o.d-R.d);if(l<b&&o.x>R.x-7){b=l;T=o}}S.armOn=T;if(!T)return;
+  const nx=(T.x-R.x)/(b||1),nd=(T.d-R.d)/(b||1),J=S.push_*dt*R.m/T.m;T.vx+=nx*J;T.vd+=nd*J;R.vx-=nx*J*T.m/R.m*.22;R.vd-=nd*J*T.m/R.m*.22}
 // the ball comes out when the knock on it beats his hold
 function pop(S,nx,nd,Jr,T){const R=S.R;if(S.ball||R.down)return;R.ball=0;const s=T.spot,kick=Math.min(60,20+Jr*.5);
   S.ball={x:R.x+7,d:R.d,z:10,vx:R.vx*.45-nx*kick*.15-nd*s*40,vd:R.vd*.5-nd*kick*.15+(nx<0?-1:1)*s*44,vz:48+Jr*.25,ang:s*3,spin:9+s*8};S.fumbleT=S.t;S.fumbleX=R.x;S.fumbleD=R.d;for(const b of S.tacklers){if(b.grip>0){b.grip=0;b.free=S.t}b.late=0}}
@@ -220,12 +232,12 @@ function thud(S,b,w){b.thud=S.t;S.dust.push({t:S.t,x:b.x+(b.tx>0?9:-9),d:b.d,n:M
 function collide(S,T,h,nx,nd){
   const R=S.R,rv=(T.vx-R.vx)*nx+(T.vd-R.vd)*nd,mu=R.m*T.m/(R.m+T.m),big=T.style==='big',J=Math.max(12,rv)*mu*(big?1.42:T.style==='strip'?.8:1.02)*(1+(big?.2:.08)*sk(T.k.hp));
   const perp=Math.abs((T.vx-R.vx)*nd-(T.vd-R.vd)*nx)/Math.max(20,len(T.vx-R.vx,T.vd-R.vd));   // 0 square, 1 glancing
-  const sq=1-perp*.75,Jr=J*sq/R.m,Jt=J*sq/T.m*(1-.2*sk(T.k.hp)),sup=support(R);
+  const turned=spinning(S),armed=arming(S)&&T.height!=='legs'&&nx<.5,sq=(1-perp*.75)*(turned?1-S.slip*.75:armed?.72:1),Jr=J*sq/R.m,Jt=J*sq/T.m*(1-.2*sk(T.k.hp)),sup=support(R);
   R.vx+=nx*Jr;R.vd+=nd*Jr;T.vx-=nx*Jt;T.vd-=nd*Jt;
   const k=(h-COM+3.6*sup)/INERTIA;const lever=k>0?k*.62:k;const br=1-.22*sk(S.set.bl);R.wx+=nx*Jr*lever*br;R.wd+=nd*Jr*lever*br;                              // high tips him back, low takes the feet out
   const kt=(h-COM*Math.cos(mag(T)))/INERTIA*.8;T.wx-=nx*Jt*kt;T.wd-=nd*Jt*kt;
   if(h>7&&h<13)R.vz+=Jr*(big?.75:.38);if(big&&h>7)T.vz+=Jt*.3;if(R.vz>0)R.z=Math.max(R.z,.01);
-  T.hit=S.t;T.hc=clamp(h,3.5,16);const strip=T.style==='strip',W=1+.14*sk(T.k.wr);T.arms=(big?95:strip?230:330)*sq*W;T.grip=big?.12*sq:clamp((strip?.8:GRIP)*sq*W-(rv>120?.25:0),0,1.2);R.hitT=T.hitT=S.t;R.hitD={x:nx,d:nd,p:Jr};
+  T.hit=S.t;T.hc=clamp(h,3.5,16);const strip=T.style==='strip',W=1+.14*sk(T.k.wr);T.arms=(big?95:strip?230:330)*sq*W;T.grip=big?.12*sq:clamp((strip?.8:GRIP)*sq*W-(rv>120?.25:0),0,1.2);if(turned||armed)T.grip*=turned?1-S.slip*.6:.7;R.hitT=T.hitT=S.t;R.hitD={x:nx,d:nd,p:Jr};
   if(T.grip>0&&!big&&h>13){const w=loss(T.k.di,S);if(nx<.35)T.mask=T.hand<RISK.mask*w*(strip?1.4:1)*(S.open?.6:1);else T.collar=T.hand<RISK.collar*w*(S.open?.2:1)}   // in the game far more tackles come from behind, so the rate per grab is lower
   if(T.style==='wrap'&&T.height==='waist'&&nx>-.1)T.hip=T.drop<RISK.hip*loss(T.k.di,S);
   if(T.headDown&&rv>70)flag(S,'head',T);
@@ -233,7 +245,7 @@ function collide(S,T,h,nx,nd){
   S.hits.push({t:S.t,x:(R.x+T.x)/2,d:R.d,h,power:J*sq/210,rv});S.force=Math.max(S.force,J*sq);
   // did he land on the ball? it sits chest high in front, and swings a little looser at one point in every stride
   const on=Math.exp(-(((h-12)/3.8)**2))*Math.exp(-((T.spot-.4)**2)*20)*(.65+.35*Math.max(0,-nx)),swing=1+.25*Math.sin(R.phase*Math.PI/4);
-  T.punch=Jr*on*swing*(S.fight?1.25:1)*(strip?1.45:1)*(1+.35*sk(T.k.st));if(T.punch>HOLD*(1+.45*sk(S.set.bs)))pop(S,nx,nd,Jr,T)}
+  T.punch=Jr*on*swing*(S.fight?1.25:1)*(turned?1.9:1)*(strip?1.45:1)*(1+.35*sk(T.k.st));if(T.punch>HOLD*(1+.45*sk(S.set.bs)))pop(S,nx,nd,Jr,T)}
 function run(set,seed,fight){const S=create(set,seed);while(!S.result||S.R.down&&S.t-S.endT<.9&&S.tacklers.some(T=>!T.hit&&!T.missed))step(S,fight);return S}
-return{gait,note,saw,gripOf,open,arm,ruling,SKILL,create,step,run,mag,shoulder,shoulderAt,DT,YD,clamp,support}})();
+return{act,spinning,arming,gait,note,saw,gripOf,open,arm,ruling,SKILL,create,step,run,mag,shoulder,shoulderAt,DT,YD,clamp,support}})();
 if(typeof module!=='undefined')module.exports=Sim;
