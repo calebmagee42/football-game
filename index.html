@@ -183,7 +183,7 @@ const ROW={Q:0,X:5,H:6,Z:7,Y:20,U:23,F:22,B:17,CS:12,CW:13,N:14,FS:15,SS:21,M:18
 const gauss=()=>Math.sqrt(-2*Math.log(1-R()*.999))*Math.cos(6.283*R());
 function form(p){const F=G.form||(G.form={}),k=(p.def?1-M:M)+':'+p.num;return F[k]===undefined?F[k]=Math.round(clamp(gauss()*9,-20,20)):F[k]}
 // The computer's defense remembers your last dozen plays, the way a coach would, and leans toward what has been hurting it. It never knows the play you have called.
-function tendency(){const L=(G.seen||[]).slice(-12),o={short:0,deep:0,run:0};let w=1.6;for(const p of L)if(o[p.k]!==undefined)o[p.k]+=w*(p.y>=4?1:.25);for(const k in o)o[k]=clamp(o[k]/10-.12,0,.8)/.8;return o}
+function tendency(){const L=(G.seen||[]).slice(-12),o={short:0,deep:0,run:0};let w=2;for(const p of L)if(o[p.k]!==undefined)o[p.k]+=w*(p.y>=4?1:.25);for(const k in o)o[k]=clamp(o[k]/10-.12,0,.8)/.8;return o}
 function reset(){face_();if(G.windAt!==G.pid){G.windAt=G.pid;blow(1.8)}
   LOS=G.los;GAIN=G.gain;M=G.poss;const cpu=M||auto,call=cpu&&plan&&plan.form?plan:book,kick=plan&&plan.kick||'';
   const C=kick?Book.call('tight','curlflat',false):Book.call(call.form,call.play,call.flip),tell=M?null:tendency(),pick=()=>Book.defend(C,force&&force.cover||(kick?'stop':Book.pick(R,(GAIN-LOS)/YD,G.down,tell)),R,force?force.blitz:kick||G.practice&&G.practice.look<2?false:undefined,kick?null:tell),mine=Book.CALLS[dcall],D=M&&!kick?sets[dcall]&&sets[dcall].C===C.play+C.form+C.flip?sets[dcall].D:Book.defend(C,mine.cover,R,mine.blitz):pick(),P={},look=G.practice&&!kick?G.practice.look:2;kind=C.run?'run':'pass';if(!look)D.men={};if(look<2){D.blitz=0;for(const k in D.men)D.men[k].rush=0}
@@ -326,7 +326,8 @@ function tag(){for(const f of[...(S.sim?S.sim.fouls:[]),...(S.L?S.L.fouls:[])])i
 function stash(all){tag();if(S.sim){S.past.push(...S.sim.fouls);S.sim.fouls=[]}if(all&&S.L){S.past.push(...S.L.fouls);S.L.fouls=[]}}
 // ---------- the jobs the call hands out ----------
 // how often the line sorts out a blitz. The computer's coach also notices when you keep sending it: its line looks for it and its quarterback gets the ball out sooner
-const READ=.45,wary=()=>M&&G.dcalls?clamp((G.dcalls.reduce((a,b)=>a+b,0)-1.5)/4.5,0,1):0;
+// how late defenders find the ball and answer a break, by who has the ball: the computer's defense is a little sharper than yours
+const SHARP=[.72,1],READ=.45,wary=()=>M&&G.dcalls?clamp((G.dcalls.reduce((a,b)=>a+b,0)-1.5)/4.5,0,1):0;
 function jobs(){const C=S.C,P=S.P;
   if(C.run&&!S.kick)return Book.blocks(C,{ol:S.ol,Y:P.Y,U:P.U,F:P.F},S.dl,S.lb,LOS,MID);
   const m=new Map,blitz=S.lb.find(p=>p.rush),keep=[P.B,P.F,P.Y,P.U].filter(p=>p&&p.job==='block');
@@ -365,7 +366,7 @@ const B_ROOM=.4;
 // Shaking a man. On the release and on every break the receiver's route running meets the coverage of whoever has him, plus some luck.
 // It never moves anyone: it only sets how late the defender reads the break, and his legs do the rest. A few times in a hundred somebody loses his footing.
 function shake(p,at){p.brk={t:S.t,luck:gauss(),at};if(at&&p.brk.luck<-2.1){p.vx*=.5;p.vd*=.5}}
-function lag(p,q){const b=q.brk,base=.25-.07*sk(p.cv);if(!b)return base;const u=clamp(1-(S.t-b.t)/(b.at?1.1:2),0,1),x=.13*sk(q.rt)-.15*sk(p.cv)+.15*b.luck;return clamp(base+x*(b.at||.7)*Math.min(1,u*2),.06,.7)}
+function lag(p,q){const b=q.brk,base=.25*SHARP[M]-.07*sk(p.cv);if(!b)return base;const u=clamp(1-(S.t-b.t)/(b.at?1.1:2),0,1),x=.13*sk(q.rt)-.15*sk(p.cv)+.15*b.luck;return clamp(base+x*(b.at||.7)*Math.min(1,u*2),.06,.7)}
 // A route run at real speed: he slows into a sharp break, plants, and drives out of it. The sharper the break, the more speed it costs.
 function runRoute(p,dt){let c=p.route[p.leg];if(dist(p,c)<9&&p.leg<p.route.length-1){c=p.route[++p.leg];shake(p,1)}if(!p.brk)shake(p,0);const n=p.route[p.leg+1],d=dist(p,c);let v=p.top*.98;
   if(n){const a=[c.x-p.x,c.y-p.y],b=[n.x-c.x,n.y-c.y],cos=(a[0]*b[0]+a[1]*b[1])/((Math.hypot(...a)*Math.hypot(...b))||1),out=p.top*clamp(.58+.42*cos,.25,1);v=Math.min(v,Math.sqrt(out*out+1.7*Sim.gripOf(p)*Math.max(0,d-8)))}
@@ -388,7 +389,7 @@ const gripped=()=>S.sim&&!S.sim.result&&S.sim.tacklers.some(T=>T.grip>0);
 const sk=v=>(v-70)/30,reachOf=q=>(47+10*sk(q.k.arm))*YD,zip=q=>(26+4*sk(q.k.arm))*YD;
 function heat(){const q=S.qb;let h=0;for(const T of S.rush)if(!T.down)h=Math.max(h,clamp(1-(dist(T,q)-14)/(T.ext&&T.eng?26:44),0,1));return h}
 // your deep throws hold their line better than the computer's, which has its own settings (BRAIN) and is balanced around the wider scatter
-function spread(d){const q=S.qb,v=Math.hypot(q.vx,q.vd);return(5+d*(M?.064:.034))*(1-.5*sk(q.k.ac))*(1+(M?.95:.7)*heat()*(1-.45*sk(q.k.qa)))*(1+.75*Math.min(1,v/55)*(1-.35*sk(q.k.ac)))}
+function spread(d){const q=S.qb,v=Math.hypot(q.vx,q.vd);return(5+d*(M?.057:.041))*(1-.5*sk(q.k.ac))*(1+(M?.95:.7)*heat()*(1-.45*sk(q.k.qa)))*(1+.75*Math.min(1,v/55)*(1-.35*sk(q.k.ac)))}
 function throwTo(x,y){
   if(S.phase!=='live'||S.kind==='run'||S.wind||S.sim&&(gripped()||S.sim.ball||S.qb.down||Sim.mag(S.qb)>.5))return;
   const q=S.qb,dx=clamp(x,q.x+10,1000)-q.x,dy=clamp(y,TOP-6,BOT+6)-q.y,k=Math.min(1,reachOf(q)/Math.hypot(dx,dy));
@@ -509,8 +510,8 @@ function physics(dt){
 }
 // ---------- coverage: every defender who is not rushing has a man or a zone ----------
 function coverage(p,dt,air,to){
-  const deep=p.zone&&p.zone.deep,lb=p.role==='lb',seen=air&&S.ball.t*S.ball.dur>(p.cov?.48:lb?.34:deep?.5:.3)-.07*sk(p.cv);                         // in man coverage his eyes are on the receiver, so he finds the ball later
-  if(seen&&(p.cov&&(S.routes.length?p.cov.after:p.cov===S.target)||dist(p,to)<(deep?190:p.zone?100:70))){const l=dist(p,to)||1,k=Math.min(1,3/l);p.eyes=S.ball;return track_(p,{x:to.x+(p.x-to.x)*k,y:to.y+(p.y-to.y)*k},dt)}
+  const deep=p.zone&&p.zone.deep,lb=p.role==='lb',seen=air&&S.ball.t*S.ball.dur>(p.cov?.48:lb?.34:deep?.5:.3)*SHARP[M]-.07*sk(p.cv);                         // in man coverage his eyes are on the receiver, so he finds the ball later
+  if(seen&&(p.cov&&(S.routes.length?p.cov.after:p.cov===S.target)||dist(p,to)<(deep?190:p.zone?M?100:112:70))){const l=dist(p,to)||1,k=Math.min(1,3/l);p.eyes=S.ball;return track_(p,{x:to.x+(p.x-to.x)*k,y:to.y+(p.y-to.y)*k},dt)}
   if(loose()&&S.t>1&&(lb||p.zone&&!deep&&dist(p,S.qb)<110)){const q=S.qb;go(p,Math.max(LOS+8,q.x+22),q.d+q.vd*.45,p.top*.95,dt);p.face=-1;return}
   // run or pass? He has to see it first, and a good fake holds him longer
   const f=S.C.fake,keys=f?(lb?.72:p.box?.5:deep?.16:.08)-.16*sk(p.cv):S.D.box&&(lb||p.id==='SS')?.5:lb?.16:.05;
@@ -559,7 +560,7 @@ function update(real){
     let st=S.steer;if(st)S.lane=null;else if(S.lane!==null){const o=S.lane-R_.d;if(Math.abs(o)<3)S.lane=null;else st=clamp(o/13,-1,1)}   // a swipe picks a lane: he cuts to it, then turns back upfield by himself
     // a cut has weight: he sinks and digs a foot in, which costs him speed, then drives off it. Light, elusive backs get more out of it, and cuts in quick succession get less.
     const a=S.t-S.plant,cutting=st&&a<9,dig=cutting&&a<DIG,push=cutting&&!dig&&a<DIG+.42,quick=(1+.15*sk(R_.k.el||70))*(1-clamp((R_.m-215)/500,-.05,.2))*(.6+.4*S.fresh);
-    S.sim.drive=dig?420:cutting?push?420*quick:240:0;
+    S.sim.drive=dig?420:cutting?push?360*quick:240:0;
     const how=S.C.run,since=S.t-(S.t0||0),dir=Math.sign(S.C.aim),fakeStep=behind&&how==='counter'&&since<.34,press=how==='reach'?.8:how==='power'?.6:how==='counter'?.95:.3;
     R_.want=R_.top*.96*(dig?.38:push?.55:1-.36*Math.abs(st))*(S.kind==='run'&&R_===S.rb&&R_.x<LOS-14?fakeStep?.3:PACE[how]:1);
     R_.wantD=fakeStep?-dir*40:behind&&since>.12?clamp(((since<press?MID+S.C.aim*YD:Line.read(S.L))-R_.d)*5,how==='reach'?-64:-46,how==='reach'?64:46):st*R_.top*(dig?.25:push?1.4*quick:.95);                               // left alone, he finds the gap himself until he is through the line
@@ -915,7 +916,7 @@ function cpu(dt){
     if(S.think>0||S.kind==='run'&&r===S.rb&&r.x<LOS+10)return;S.think=.24;if(S.t-S.plant<BRAIN.cut)return;
     const T=S.sim.tacklers.filter(t=>!t.down&&!(t.eng&&!t.ext)&&t.x>r.x-4&&t.x<r.x+120),val=d=>{let v=-Math.abs(d-r.d)*.12-(d<20||d>BOT-20?14:0);for(const t of T){const tt=(t.x-r.x)/110,g=Math.abs(t.d+t.vd*tt*.5-d);v-=Math.max(0,46-g)*(1-(t.x-r.x)/150)}return v};
     const now=val(r.d),best=[-85,-55,55,85].map(o=>clamp(r.d+o,14,BOT-14)).map(d=>({d,v:val(d)})).sort((a,b)=>b.v-a.v)[0];if(best.v>now+9){S.lane=best.d;cutNow()}}}
-const BRAIN={cut:3,eye:8,miss:36,need:47};
+const BRAIN={cut:1.6,eye:6,miss:27,need:45};
 let pid=null,sw=null;
 const PACE={zone:.84,reach:.74,power:.6,counter:.52,iso:.74,duo:.8,draw:.9},DIG=.09,cutNow=()=>{S.fresh=clamp((S.t-S.plant)/.8,0,1);S.plant=S.t;S.mine=1};
 // swipes: a flick up or down is one cut, and a longer swipe is a wider one. Turning back without lifting is a new cut. Forward squares him up.
