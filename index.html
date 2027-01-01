@@ -51,7 +51,7 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head><body>
 <div id="stage" class="wait">
-<canvas id="c" width="1280" height="720" tabindex="0" aria-label="Football play. Space snaps the ball. Arrow keys move the aim and Space throws. W, A, S and D move the quarterback. With a runner, up and down steer him, and holding Space fights through a tackle."></canvas>
+<canvas id="c" width="1280" height="720" tabindex="0" aria-label="Football play. Space snaps the ball. W, A, S and D or the arrows move the quarterback, and keys 1 to 5 throw to a receiver. With a runner, up and down steer him, keys 1 to 4 are moves, and holding Space fights through a tackle. For a kick, hold Space for power and let go."></canvas>
 <div class="between"><button id="swap">Change play</button><button id="spin" aria-pressed="false" hidden>Backspin</button><button id="to" hidden>Timeout</button><button id="replay" hidden>Watch replay</button><span class="gap"></span><button id="full" hidden>Full screen</button><button id="more" aria-haspopup="dialog">Menu</button></div>
 <div id="sheet" role="dialog" aria-label="Call a play">
   <div id="sit"></div><div id="calls">
@@ -65,7 +65,7 @@ button[aria-pressed=true]{background:#b83a26;border-color:#ffe09a}
   <div class="row" role="group" aria-label="Direction of play"><button id="rtl" aria-pressed="true">Play right to left</button><button id="ltr" aria-pressed="false">Left-handed: play left to right</button></div>
   <div class="row"><button id="thumbs" aria-pressed="false"></button></div>
   <div class="row"><button id="shut">Back to the game</button><button id="drill">Practice</button><button id="anew">Start a new game</button></div>
-  <p id="help">Practice, above, lets you run any play as often as you like with no clock: choose how much defense you face, and after each throw it tells you how close your aim was. Your game waits for you. Two-thumb controls: your left thumb drags the stick to move the quarterback, and the buttons on the right throw to the receiver whose ring is the same color. With a runner the stick steers, pulling it back slows him down, and the buttons juke, spin, straight-arm and dive; moves tire him for a while. For a kick, hold the button for power and let go, while the stick nudges the aim. On a keyboard use W, A, S, D and the number keys, top to bottom. Four 3-minute quarters. On offense, pick a formation, then a play. Yellow lines are routes and orange is the run. On defense, pick the call and your team plays it: shaded areas are zones, white lines are man to man and orange is a rusher. For a kick, pull back and let go: the dots show the start of its flight, the white mark is how much power it takes, and the wind will push it. On kickoffs and punts the green part of the power bar lands the ball between the 20 and the goal line in the wind right now. A kickoff that lands short, or goes out of bounds, gives them the ball at the 40; one that flies into the end zone can come out to the 35. Backspin on a punt costs a little distance and usually, but not always, makes the ball check up. The wind holds steady during a kick and shifts a little between plays, more when it is strong, and the teams switch ends at halftime. When you are catching a punt, tap for a fair catch, then swipe to run it back. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight. You drive from right to left; the left-handed option below turns the field round.</p>
+  <p id="help">Practice, above, lets you run any play as often as you like with no clock: choose how much defense you face, and after each throw it tells you how close your aim was. Your game waits for you. Two-thumb controls: your left thumb drags the stick to move the quarterback, and the buttons on the right throw to the receiver whose ring is the same color. With a runner the stick steers, pulling it back slows him down, and the buttons juke, spin, straight-arm and dive; moves tire him for a while. For a kick, hold the button for power and let go, while the stick nudges the aim. On a computer, W, A, S, D or the arrows are the stick; click the buttons or press the key shown beside each one, and hold Space to fill the power of a kick. Four 3-minute quarters. On offense, pick a formation, then a play. Yellow lines are routes and orange is the run. On defense, pick the call and your team plays it: shaded areas are zones, white lines are man to man and orange is a rusher. For a kick, pull back and let go: the dots show the start of its flight, the white mark is how much power it takes, and the wind will push it. On kickoffs and punts the green part of the power bar lands the ball between the 20 and the goal line in the wind right now. A kickoff that lands short, or goes out of bounds, gives them the ball at the 40; one that flies into the end zone can come out to the 35. Backspin on a punt costs a little distance and usually, but not always, makes the ball check up. The wind holds steady during a kick and shifts a little between plays, more when it is strong, and the teams switch ends at halftime. When you are catching a punt, tap for a fair catch, then swipe to run it back. Tap to snap. Pull back and let go to throw. Tap a spot to move your quarterback, or tap past the blue line to take off. With a runner, swipe up or down to cut, and swipe forward to run straight. You drive from right to left; the left-handed option below turns the field round.</p>
   <p id="career"></p>
   <p id="size"></p>
 </div></div>
@@ -841,7 +841,7 @@ function hud(){
   if(flagged){const x=(X+LW+E-RW)/2;panel(x-36,Y,72,28);text('FLAG',x,Y+7,3,'#ffd21f',.5)}
   if(G.card){const c=G.card,W=Math.max(width(c.msg,6),width(c.sub,2.5),width('TAP TO GO ON',2))+40,y=Y+44;panel(mid-W/2,y,W,92);text(c.msg,mid,y+13,6,c.msg==='YOU WIN'?'#ffd257':'#fff1d6',.5);text(c.sub,mid,y+51,2.5,'#f2b632',.5);if(cardT>.7&&(calm||clock%1<.72))text(c.end?'TAP FOR A NEW GAME':'TAP TO GO ON',mid,y+73,2,'#fff1d6',.5);return}
   const K=S.kick;if(G.note&&(ready||S.phase==='over'))tip(G.note);
-  else if(ready&&K)tip({punt:'PUNT',xp:'EXTRA POINT',ko:K.on?M?'THE CPU WILL TRY AN ONSIDE KICK':'ONSIDE KICK':M?'THE CPU KICKS OFF':'KICKOFF'}[K.k]||K.yards+' YARD FIELD GOAL',M?'':K.k==='ko'?K.on?twoKick()?'STICK AIMS IT TO ONE SIDE':'PULL BACK AND TO ONE SIDE':twoKick()?'HOLD, LET GO IN THE GREEN':'LAND IT IN THE GREEN ZONE':K.k==='punt'&&zone_()?twoKick()?'HOLD, LET GO IN THE GREEN':'GREEN LANDS INSIDE THE 20':twoKick()?'STICK AIMS, HOLD FOR POWER':'PULL BACK, LET GO TO KICK');
+  else if(ready&&K)tip({punt:'PUNT',xp:'EXTRA POINT',ko:K.on?M?'THE CPU WILL TRY AN ONSIDE KICK':'ONSIDE KICK':M?'THE CPU KICKS OFF':'KICKOFF'}[K.k]||K.yards+' YARD FIELD GOAL',M?'':K.k==='ko'?K.on?twoKick()?'STICK AIMS IT TO ONE SIDE':'PULL BACK AND TO ONE SIDE':twoKick()?'HOLD, LET GO IN THE GREEN':'LAND IT IN THE GREEN ZONE':K.k==='punt'&&zone_()?twoKick()?'HOLD, LET GO IN THE GREEN':'GREEN LANDS INSIDE THE 20':twoKick()?desk?'A AND D AIM, HOLD FOR POWER':'STICK AIMS, HOLD FOR POWER':'PULL BACK, LET GO TO KICK');
   else if(K&&M&&K.k==='punt'&&S.phase==='air'&&!K.fair)tip('TAP FOR A FAIR CATCH');
   else if(K&&K.fair&&S.phase==='air')tip('FAIR CATCH');
   else if(S.shout&&S.shout.s&&S.phase==='run'&&S.t-S.shout.t<1.6)tip(S.shout.s);
@@ -849,9 +849,9 @@ function hud(){
   else if(S.kick||S.ret);
   else if(ready&&M)tip(Book.CALLS[dcall].name.toUpperCase());
   else if(M);
-  else if(ready)tip(S.C.p.name.toUpperCase(),S.kind==='run'?twoRun()?'STICK STEERS, BUTTONS ARE MOVES':'TAP TO HAND IT OFF':two()?'TAP TO SNAP, TAP A BUTTON TO THROW':plays<4?'TAP THEN PULL BACK TO THROW':'TAP TO SNAP');
+  else if(ready)tip(S.C.p.name.toUpperCase(),S.kind==='run'?twoRun()?desk?'SPACE SNAPS, W AND S STEER':'STICK STEERS, BUTTONS ARE MOVES':'TAP TO HAND IT OFF':two()?desk?'SPACE SNAPS, BUTTONS THROW':'TAP TO SNAP, TAP A BUTTON TO THROW':plays<4?'TAP THEN PULL BACK TO THROW':'TAP TO SNAP');
   else if(S.phase==='live'&&S.kind==='pass'&&plays<3&&S.t>.5&&!S.aim&&!S.go&&!two())tip('PULL BACK TO THROW','TAP A SPOT TO SCRAMBLE');
-  else if(gripped()&&S.phase==='run'&&(stats.fights||0)<3)tip(twoRun()?'PUSH FORWARD TO FIGHT FOR YARDS':'SWIPE TO FIGHT FOR YARDS');
+  else if(gripped()&&S.phase==='run'&&(stats.fights||0)<3)tip(twoRun()?desk?'HOLD SPACE TO FIGHT FOR YARDS':'PUSH FORWARD TO FIGHT FOR YARDS':'SWIPE TO FIGHT FOR YARDS');
   else if(S.phase==='run'&&!S.steer&&!S.mine&&S.t<4&&plays<3&&!twoRun())tip('SWIPE UP OR DOWN TO CUT');
   if(S.phase==='over'&&S.over>.35){
     if(S.ask)return;const big=!!(S.call&&S.call.td&&S.call.by===0),k=big?8:6,saw=S.end||(S.kick||S.ret||G.ko&&!S.end||S.kind==='kick'?'':S.m?'THEY RAN '+S.C.p.name.toUpperCase():'THEY PLAYED '+S.D.name.toUpperCase()+(S.D.blitz&&S.D.cover!=='c0'?' AND BLITZED':'')),W=Math.max(width(S.msg,k),width(S.sub,2),width(saw,2),width('TAP FOR THE NEXT PLAY',2))+36,x=mid-W/2,low=S.spike&&PY(S.runner?S.runner.d:MID)-S.cy-34<Y+k*5+104,y=low?VH-k*5-84:Y+34;
@@ -861,8 +861,12 @@ function hud(){
 }
 
 // ---------- two thumbs: a stick for the left one moves the quarterback, a column of buttons for the right one throws ----------
-// On in practice, off in the real game until you switch it on in the Menu. Each button sits at the height its receiver lines up at and shares his color.
-let thumbs={practice:true,game:false},stick=null;
+// On unless you switch it off in the Menu. Each button sits at the height its receiver lines up at and shares his color.
+let thumbs={practice:true,game:true},stick=null;
+// A mouse is one finger, so on a computer the keyboard is the other one: W A S D or the arrows do what the stick does, and every button shows its key.
+let desk=matchMedia('(pointer:fine)').matches&&!matchMedia('(pointer:coarse)').matches;
+addEventListener('pointerdown',e=>{desk=e.pointerType==='mouse'},true);addEventListener('keydown',()=>{desk=true},true);
+const keyX=()=>(keys.d||0)-(keys.a||0)||(on2()?(keys.ArrowRight||0)-(keys.ArrowLeft||0):0),keyY=()=>(keys.s||0)-(keys.w||0)||(on2()?(keys.ArrowDown||0)-(keys.ArrowUp||0):0);
 const THUMB={r:21,stick:38,cols:['#6fc3ff','#ff8fb8','#8be08a','#fff1d6','#c79bff']};
 const on2=()=>thumbs[G.practice?'practice':'game']&&!M&&!auto&&!G.card&&!S.replay,
   two=()=>on2()&&!S.kick&&!S.open_field&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live'),                                   // passing
@@ -874,7 +878,7 @@ function doMove(b){b.t=clock;if(S.phase!=='run'||!S.sim)return;if(gripped())S.bu
 const kickBtn=()=>({x:VW-pad.r-46,y:VH-pad.b-30,r:25}),spinBtn=()=>S.kick.k==='punt'||S.kick.k==='ko'?{x:pad.l+30,y:VH-pad.b-(S.kick.k==='ko'?121:116),r:S.kick.k==='ko'?27:22}:null;
 function spinKick(){const K=S.kick;if(K.k==='punt'){K.spin=!K.spin;K.marks=undefined}else if(!hold2){plan={kick:'ko',onside:!K.on};reset()}}
 const meter=t=>{const u=t*.62%2;return .12+.88*(u<1?u:2-u)};                                     // fills in about a second and a half, then drains again if you wait
-function power2(dt){const K=S.kick;if(!twoKick()||press||S.byKey_){hold2=null;return}if(stick&&stick.mx)K.a2=clamp((K.a2||0)+stick.mx*SD()*.22*dt,-.5,.5);
+function power2(dt){const K=S.kick;if(!twoKick()||press||S.byKey_){hold2=null;return}const ax=stick&&stick.mx||keyX();if(ax)K.a2=clamp((K.a2||0)+ax*SD()*.22*dt,-.5,.5);
   if(hold2&&hold2.S!==S)hold2=null;if(hold2)hold2.t+=dt;const z_=zone_();S.drag={a:K.a2||0,p:hold2?meter(hold2.t):z_?.5*(z_.lo+Math.min(1,z_.hi)):K.ret?.8:Math.min(.94,needs()+.1),rest:!hold2}}
 function buttons(){if(S.btn&&S.phase!=='ready')return S.btn;
   const L=S.routes.slice().sort((a,b)=>a.y-b.y||b.x-a.x),lo_=pad.y+34+THUMB.r,hi=VH-pad.b-THUMB.r-4,gap=Math.min(48,(hi-lo_)/Math.max(1,L.length-1)),y=L.map(p=>clamp(PY(p.y)-S.cy-10,lo_,hi));
@@ -899,13 +903,14 @@ function push(){S.ease=0;if(S.phase==='run'){if(!twoRun())return;const y=stick?M
 const discs={};
 function disc(r,col,a,rim){const k=[r,col,a,rim].join();if(discs[k])return discs[k];const c=discs[k]=document.createElement('canvas'),n=c.width=c.height=2*r+1,t=c.getContext('2d');
   for(let y=-r;y<=r;y++)for(let x=-r;x<=r;x++){const d=Math.hypot(x,y);if(d>r+.3)continue;t.globalAlpha=d>r-2?rim:a;t.fillStyle=d>r-2?col:'#120f1c';t.fillRect(x+r,y+r,1,1)}return c}
+function keyTag(b,k){if(!desk)return;const W=width(k,2)+6,x=b.x-(b.r||THUMB.r)-W/2+3,y=b.y-(b.r||THUMB.r)+1;g.fillStyle='#120f1c';g.fillRect(Math.round(x-W/2)*Z,Math.round(y)*Z,W*Z,14*Z);text(k,x,y+2,2,'#ffe9b0',.5)}
 function knob(b,name,col,on,hit,no,dim){const put=c=>g.drawImage(c,Math.round(b.x-c.width/2)*Z,Math.round(b.y-c.height/2)*Z,c.width*Z,c.height*Z);put(disc(b.r||THUMB.r,hit&&no?'#ff5a4a':col,hit?.75:on?.5:.3,on||hit?1:dim?.3:.6));g.globalAlpha=dim?.5:on||hit?1:.8;text(name,b.x,b.y-5,2,col,.5);g.globalAlpha=1}
 function controls(){const pass=two(),run=twoRun(),kick=twoKick();if(!pass&&!run&&!kick)return;g.imageSmoothingEnabled=false;const put=(c,x,y)=>g.drawImage(c,Math.round(x-c.width/2)*Z,Math.round(y-c.height/2)*Z,c.width*Z,c.height*Z),R_=THUMB.stick;
-  const q=stick||{x:pad.l+R_+26,y:VH-pad.b-R_-8,mx:0,my:0},on=!!stick;put(disc(R_,'#fff1d6',on?.28:.16,on?.5:.3),q.x,q.y);put(disc(14,'#ffe09a',on?.5:.3,on?.85:.45),q.x+q.mx*(R_-12),q.y+q.my*(R_-12));
-  if(run){const m=S.phase==='run'&&S.sim;for(const b of moves())knob(b,b.n,'#fff1d6',false,clock-(b.t||-9)<.25,b.no,m&&m.t<(m.actT||0))}
-  if(kick){const q=spinBtn(),K=S.kick,o=K.k==='punt'?K.spin:K.on;if(q)knob(q,K.k==='punt'?'SPIN':'ONSIDE','#8be08a',!!o,false);knob(kickBtn(),hold2?'GO':'HOLD','#fff1d6',!!hold2,false)}
-  if(pass)for(const b of buttons()){const hit=clock-(b.t||-9)<.25,open=S.phase==='live'&&seenOpen(b.p),a=hit?.75:open?.5:.3;put(disc(THUMB.r,hit&&b.no?'#ff5a4a':b.col,a,open||hit?1:.6),b.x,b.y);if(open)put(disc(THUMB.r+3,b.col,0,.9),b.x,b.y);
-    g.globalAlpha=open||hit?1:.75;text(''+b.p.num,b.x,b.y-7,3,b.col,.5);g.globalAlpha=1}}
+  const kx=keyX(),ky=keyY(),kl=Math.hypot(kx,ky)||1,q=stick||{x:pad.l+R_+26,y:VH-pad.b-R_-8,mx:kx/kl,my:ky/kl},on=!!stick||!!(kx||ky);put(disc(R_,'#fff1d6',on?.28:.16,on?.5:.3),q.x,q.y);put(disc(14,'#ffe09a',on?.5:.3,on?.85:.45),q.x+q.mx*(R_-12),q.y+q.my*(R_-12));if(desk&&!stick){const W=width('W A S D',2)+6;g.fillStyle='#120f1c';g.fillRect(Math.round(q.x-W/2)*Z,Math.round(q.y+R_-8)*Z,W*Z,14*Z);text('W A S D',q.x,Math.round(q.y+R_-8)+2,2,'#ffe9b0',.5)}
+  if(run){const m=S.phase==='run'&&S.sim;moves().forEach((b,i)=>{knob(b,b.n,'#fff1d6',false,clock-(b.t||-9)<.25,b.no,m&&m.t<(m.actT||0));keyTag(b,''+(i+1))})}
+  if(kick){const q=spinBtn(),K=S.kick,o=K.k==='punt'?K.spin:K.on;if(q)knob(q,K.k==='punt'?'SPIN':'ONSIDE','#8be08a',!!o,false),keyTag(q,'1');knob(kickBtn(),hold2?'GO':'HOLD','#fff1d6',!!hold2,false);keyTag(kickBtn(),'SPACE')}
+  if(pass)for(const[i,b]of buttons().entries()){const hit=clock-(b.t||-9)<.25,open=S.phase==='live'&&seenOpen(b.p),a=hit?.75:open?.5:.3;put(disc(THUMB.r,hit&&b.no?'#ff5a4a':b.col,a,open||hit?1:.6),b.x,b.y);if(open)put(disc(THUMB.r+3,b.col,0,.9),b.x,b.y);
+    g.globalAlpha=open||hit?1:.75;text(''+b.p.num,b.x,b.y-7,3,b.col,.5);g.globalAlpha=1;keyTag(b,''+(i+1))}}
 const seenOpen=p=>(S.open[p.num]||0)>.55-.35*sk(S.qb.k.qa);
 // ---------- input ----------
 const at=e=>{const r=cv.getBoundingClientRect();return turned&&dir<0?{x:(r.bottom-e.clientY)/r.height*VW,y:(e.clientX-r.left)/r.width*VH}:turned?{x:(e.clientY-r.top)/r.height*VW,y:(r.right-e.clientX)/r.width*VH}:{x:(e.clientX-r.left)/r.width*VW,y:(e.clientY-r.top)/r.height*VH}};
@@ -1009,17 +1014,19 @@ document.addEventListener('pointermove',e=>{if(stick&&e.pointerId===stick.id)ret
 document.addEventListener('touchmove',e=>{if((press||stick||hold2)&&e.cancelable)e.preventDefault()},{passive:false});   // the page must not scroll under a swipe
 // a tap: snap the ball, or send the quarterback to that spot. Past the line means tuck it and run.
 function scramble(p){if(S.phase==='ready'){snap();return}if(S.phase!=='live'||S.wind)return;const wx=p.x+S.cam,x=(FL()?WORLD-wx:wx)/KX,d=clamp((p.y+S.cy-FY+6)/KD,6,BOT-6);S.go=x>LOS-6?{x:Math.max(x,LOS+60),y:d,tuck:1}:{x:Math.max(x,LOS-190),y:d}}
-const up=e=>{if(hold2&&e.pointerId===hold2.id){const q=S.pull,ok=e.type==='pointerup'&&twoKick()&&hold2.S===S&&hold2.t>.12;hold2=null;if(ok&&q&&!q.rest)kickNow(q.a,q.p);return}if(stick&&e.pointerId===stick.id){const tap=!stick.used&&e.type==='pointerup';stick=null;push();if(tap&&S.phase==='ready'&&(two()||twoRun()))snap();else if(tap&&S.ret&&S.phase==='run')kneel();return}if(!press||e.pointerId!==pid)return;const p0=press,moved=sw&&sw.s,p=at(e);if(e.type==='pointerup'&&S.phase==='run')swipe(p);press=sw=pid=null;S.fight=0;const a=S.aim;if(S.kick){const q=S.pull;S.drag=S.pull=null;if(q&&e.type==='pointerup')kickNow(q.a,q.p);return}
+function letGo(up_){const q=S.pull,ok=up_&&twoKick()&&hold2.S===S&&hold2.t>.12;hold2=null;if(ok&&q&&!q.rest)kickNow(q.a,q.p)}
+const up=e=>{if(hold2&&e.pointerId===hold2.id)return letGo(e.type==='pointerup');if(stick&&e.pointerId===stick.id){const tap=!stick.used&&e.type==='pointerup';stick=null;push();if(tap&&S.phase==='ready'&&(two()||twoRun()))snap();else if(tap&&S.ret&&S.phase==='run')kneel();return}if(!press||e.pointerId!==pid)return;const p0=press,moved=sw&&sw.s,p=at(e);if(e.type==='pointerup'&&S.phase==='run')swipe(p);press=sw=pid=null;S.fight=0;const a=S.aim;if(S.kick){const q=S.pull;S.drag=S.pull=null;if(q&&e.type==='pointerup')kickNow(q.a,q.p);return}
   if(S.ret&&S.phase==='run'&&!moved&&e.type==='pointerup'&&dist(p,p0)<14&&kneel())return;
   if(a&&!a.key){S.aim=null;if(e.type==='pointerup'){if(a.on)throwTo(a.x,a.y);else if(!moved&&dist(p,p0)<14)scramble(p0)}}};
 document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
 cv.addEventListener('keydown',e=>{
-  const k=e.key.length===1?e.key.toLowerCase():e.key;if(twoRun()&&/^[1-4]$/.test(k)&&!e.repeat&&!e.ctrlKey&&!e.metaKey){e.preventDefault();early=0;S.phase==='ready'?snap():doMove(moves()[k-1]);return}
+  const k=e.key.length===1?e.key.toLowerCase():e.key;if(twoKick()&&!e.ctrlKey&&!e.metaKey&&(k==='1'||k===' '||k==='Enter')){e.preventDefault();if(e.repeat)return;early=0;if(again())return;if(k==='1'){if(spinBtn())spinKick()}else if(!hold2)hold2={id:'key',t:0,S};return}
+  if(twoRun()&&/^[1-4]$/.test(k)&&!e.repeat&&!e.ctrlKey&&!e.metaKey){e.preventDefault();early=0;S.phase==='ready'?snap():doMove(moves()[k-1]);return}
   if(two()&&/^[1-5]$/.test(k)&&!e.repeat&&!e.ctrlKey&&!e.metaKey){const b=buttons()[k-1];if(b){e.preventDefault();early=0;S.phase==='ready'?snap():throwAt(b)}return}
   if(e.ctrlKey||e.metaKey||!/^Arrow|^ $|^Enter$|^[wasd]$/.test(k))return;e.preventDefault();if(k!==' '&&k!=='Enter')keys[k]=1;
   if((k===' '||k==='Enter')&&!e.repeat){early=0;if(again())return;if(S.kick){if(S.phase==='ready'){if(S.byKey_&&S.pull)kickNow(S.pull.a,S.pull.p);else S.byKey_={a:0,p:zone_()?.5*(zone_().lo+Math.min(1,zone_().hi)):S.kick.ret?.9:Math.min(.94,needs()+.1)}}return}if(S.phase==='ready'){snap();return}if(gripped()){S.fight=1;return}if(S.aim&&S.aim.key&&S.phase==='live')throwTo(S.aim.x,S.aim.y)}
-  if(k.startsWith('Arrow')&&!M&&!stage.classList.contains('calling')&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live')&&!S.aim){snap();S.aim={on:1,key:1,x:S.qb.x+130,y:S.qb.y}}});
-cv.addEventListener('keyup',e=>{delete keys[e.key.length===1?e.key.toLowerCase():e.key];if(e.key===' '||e.key==='Enter')S.fight=0});cv.addEventListener('blur',()=>{S.fight=0;for(const k in keys)delete keys[k]});
+  if(k.startsWith('Arrow')&&!M&&!stage.classList.contains('calling')&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live')&&!S.aim&&!two()){snap();S.aim={on:1,key:1,x:S.qb.x+130,y:S.qb.y}}});
+cv.addEventListener('keyup',e=>{if((e.key===' '||e.key==='Enter')&&hold2&&hold2.id==='key')letGo(true);delete keys[e.key.length===1?e.key.toLowerCase():e.key];if(e.key===' '||e.key==='Enter')S.fight=0});cv.addEventListener('blur',()=>{if(hold2&&hold2.id==='key')hold2=null;S.fight=0;for(const k in keys)delete keys[k]});
 function held(dt){
   push();
   if(S.kick&&S.phase==='ready'&&!M){power2(dt);if(S.byKey_){const K=S.byKey_;K.a=clamp(K.a+((keys.ArrowRight||0)-(keys.ArrowLeft||0))*SD()*.25*dt,-.5,.5);K.p=clamp(K.p+((keys.ArrowUp||0)-(keys.ArrowDown||0))*.4*dt,.12,1);S.drag={...K}}
@@ -1027,8 +1034,8 @@ function held(dt){
   if(M||S.kick)return;
   const x=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*SD(),y=(keys.ArrowDown||0)-(keys.ArrowUp||0);
   if(S.aim&&S.aim.key){S.aim.x=clamp(S.aim.x+x*190*dt,S.qb.x+10,S.qb.x+reachOf(S.qb));S.aim.y=clamp(S.aim.y+y*210*dt,TOP-6,BOT+6)}
-  const mx=((keys.d||0)-(keys.a||0))*SD(),my=(keys.s||0)-(keys.w||0);if(S.phase==='live'){if(mx||my){S.go={x:S.qb.x+mx*40,y:clamp(S.qb.d+my*40,4,BOT-4),tuck:S.qb.x>LOS-20&&mx>0};S.byKey=1}else if(S.byKey){S.go=null;S.byKey=0}}
-  if(S.phase==='run'){const was=S.steer;if(!S.by2&&!stick){S.steer=y||my;if(S.steer&&S.steer!==was)cutNow()}}}
+  const mx=keyX()*SD(),my=keyY();if(S.phase==='live'){if(mx||my){S.go={x:S.qb.x+mx*40,y:clamp(S.qb.d+my*40,4,BOT-4),tuck:S.qb.x>LOS-20&&mx>0};S.byKey=1}else if(S.byKey){S.go=null;S.byKey=0}}
+  if(S.phase==='run'){const was=S.steer;if(!S.by2&&!stick){if(mx<0&&on2())S.ease=1;S.steer=y||my;if(S.steer&&S.steer!==was)cutNow()}}}
 async function setMood(m){want=m;for(const k of MOODS)$(k).setAttribute('aria-pressed',k===m);if(!art[m])try{await paint(m)}catch{return}if(want===m){mood=m;tint()}}
 let want=mood;
 const paint=async m=>{const i=await load(`field_${m}.png`),c=document.createElement('canvas');c.width=i.width;c.height=i.height;art[m]={field:c,raw:i};dress(m)};
@@ -1113,7 +1120,7 @@ function frame(t){const gap=(t-last)/1000||0,dt=Math.min(.1,gap);last=t;requestA
   const go=S.phase==='run'||S.phase==='live'||S.phase==='air';if(go!==busy)stage.classList.toggle('busy',busy=go);
   const no=G.practice?S.phase!=='ready'&&!S.told:M===1||S.phase==='over'||!!G.card||!!G.ko,tm=!!G.practice||!G.run||!G.to[0]||G.card||S.ask||go;if($('to').hidden!==!!tm)$('to').hidden=!!tm;if(!tm)$('to').textContent='Timeout ('+G.to[0]+')';if(calls()){const b=$('to2');b.hidden=!G.to[0]||!!G.try||!!G.practice;b.disabled=!G.run;b.textContent='Time out '+G.to[0]}const sk_=S.kick,sp=twoKick()||!(sk_&&!M&&S.phase==='ready'&&!G.card&&(sk_.k==='punt'||sk_.k==='ko'));if($('spin').hidden!==sp)$('spin').hidden=sp;if(!sp){const on=!!(sk_.k==='punt'?sk_.spin:sk_.on),t=sk_.k==='punt'?'Backspin: '+(on?'on':'off'):'Onside kick: '+(on?'on':'off');if($('spin').textContent!==t){$('spin').textContent=t;$('spin').setAttribute('aria-pressed',on)}}if($('swap').hidden!==no)$('swap').hidden=no;const can=S.phase==='over'&&S.over>1.1&&S.tape.length>8&&!G.card;if($('replay').hidden===can)$('replay').hidden=!can}
 async function start(saved){
-  if(saved&&saved.stats){stats=saved.stats;lefty=!!saved.lefty;if(saved.thumbs)thumbs={...thumbs,...saved.thumbs};want=mood=saved.mood||mood;const b=saved.book;if(b&&Book.FORMS[b.form]&&Book.FORMS[b.form].plays.includes(b.play))book={form:b.form,play:b.play,flip:!!b.flip};if(saved.game&&saved.game.score&&saved.game.to&&!saved.game.over){G={...Drive.fresh(),...saved.game};G.pc=Drive.PLAY}}
+  if(saved&&saved.stats){stats=saved.stats;lefty=!!saved.lefty;if(saved.thumbs&&saved.thumbs.v)thumbs={...thumbs,...saved.thumbs};thumbs.v=1;want=mood=saved.mood||mood;const b=saved.book;if(b&&Book.FORMS[b.form]&&Book.FORMS[b.form].plays.includes(b.play))book={form:b.form,play:b.play,flip:!!b.flip};if(saved.game&&saved.game.score&&saved.game.to&&!saved.game.over){G={...Drive.fresh(),...saved.game};G.pc=Drive.PLAY}}
   bigNow();text('LOADING',VW/2,170,4,'#ffe09a',.5);
   try{await paint(mood)}catch{g.clearRect(0,0,cv.width,cv.height);text('THE FIELD DID NOT LOAD',VW/2,160,3,'#ffe09a',.5);text('RELOAD TO TRY AGAIN',VW/2,186,2,'#fff1d6',.5);return}
   for(const m of MOODS)$(m).setAttribute('aria-pressed',m===mood);$('rtl').setAttribute('aria-pressed',!lefty);$('ltr').setAttribute('aria-pressed',lefty);stage.classList.remove('wait');
