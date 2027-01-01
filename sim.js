@@ -164,11 +164,14 @@ function step(S,fight){
 }
 // Forward progress (NFL Rule 3): the ball is dead where his advance ended, even if opponents then push or carry him backward. It counts from the hit that starts it.
 // If he shakes loose it is forgotten, so ground he gives up by running backward himself is really lost. A receiver hit as he comes down with the ball keeps the spot of the catch.
+// How far the front of the ball is ahead of his hips: about a yard when he runs at the goal, and it swings with his body as he falls.
+// A touchdown is the ball breaking the plane of the goal line before he is down (NFL Rule 11), not his body getting there.
+const nose=R=>{const a=clamp(R.tx,-1.5,1.5);return((R.face<0?-1:1)*8.7*Math.cos(a)+5.2*Math.sin(a))/1.6+1.5};
 function openEnd(S){const R=S.R,end=(kind,x)=>{const a=S.adv===undefined?x:Math.max(x,S.adv);S.result={kind,x:a,back:(a-R.x)/YD,d:R.d,hits:S.hits.length};S.endT=S.t};S.far=Math.max(S.far,R.x);
   if(S.live)S.adv=S.contact?Math.max(S.adv===undefined?S.caught&&S.contact-S.caught.t<.35?S.caught.x:-1e9:S.adv,R.x):undefined;
   if(R.down)return end('down',R.x);
   if(S.box&&(R.d<S.box[0]-2||R.d>S.box[1]+2))return end('out',R.x);
-  if(S.goal&&R.x>=S.goal)return end('score',S.goal);
+  if(S.goal&&R.x+(S.live&&!S.ball?nose(R):0)>=S.goal)return end('score',S.goal);
   const holding=S.tacklers.some(T=>T.grip>0);
   if(S.contact&&!holding&&mag(R)<.35&&S.t-S.contact>.45){S.contact=0;S.push=0;S.broke++}                       // he is loose again
   else if(S.contact&&holding&&S.t-S.contact>3)end('stopped',S.live?R.x:S.far)}                                            // held up: forward progress

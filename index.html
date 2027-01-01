@@ -105,7 +105,7 @@ if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;
 // ---------- setup ----------
 // The physics works in units of 1/8 yard. On screen a yard is 12.8 px across and 5.76 px deep, because the camera looks down at an angle.
 let VW=640,VH=360;                                                       // the view gets wider on a phone, so the field reaches both edges
-const Z=2,KX=1.6,KD=.72,FY=84,PX=x=>FL()?1664-x*KX:x*KX,PY=d=>FY+d*KD,WORLD=1664,TALL=408,TOP=0,BOT=427,MID=213,GOAL=920,OWN=120,YD=8;
+const Z=2,KX=1.6,KD=.72,FY=84,PX=x=>FL()?1664-x*KX:x*KX,PY=d=>FY+d*KD,WORLD=1664,TALL=408,CHEST=13,TOP=0,BOT=427,MID=213,GOAL=920,OWN=120,YD=8;
 let lefty=false;const FL=()=>M^(lefty?0:1),SD=()=>FL()?-1:1;                     // you drive right to left unless you chose left-handed. FL is 1 when the picture is mirrored, SD is the direction upfield on screen
 let LOS=520,GAIN=600,M=0;                                                 // M is 1 when the computer has the ball: it attacks the other way, so the picture (never the physics) turns round
 const $=i=>document.getElementById(i),cv=$('c'),stage=$('stage'),SOFT={willReadFrequently:true};let g=cv.getContext('2d');
@@ -571,7 +571,7 @@ function update(real){
   if(b&&b.free&&(S.phase==='over'||!b.kick)&&S.ball===b)bounce(b,dt);
   if(b&&b.free&&b.kick&&!b.dead&&S.phase==='air')S.trail.push({x:PX(b.x),y:PY(b.y)-b.z,life:.5});
   if(b&&!b.dead&&!b.free){
-    b.t=Math.min(1,b.t+dt/b.dur);b.x=lerp(b.from.x,b.to.x,b.t);b.y=lerp(b.from.y,b.to.y,b.t);b.z=lerp(b.z0??21,b.z1??12,b.t)+b.arc*4*b.t*(1-b.t);
+    b.t=Math.min(1,b.t+dt/b.dur);b.x=lerp(b.from.x,b.to.x,b.t);b.y=lerp(b.from.y,b.to.y,b.t);b.z=lerp(b.z0??21,b.z1??CHEST,b.t)+b.arc*4*b.t*(1-b.t);
     S.trail.push({x:PX(b.x),y:PY(b.y)-b.z,life:.55});if(b.t>=1)land()
   }
   for(const l of[S.trail,S.dust,S.flash]){for(const q of l){q.life-=dt;if(q.vx!==undefined){q.x+=q.vx*dt;q.y+=q.vy*dt;if(!q.col)q.vy+=70*dt}}}
@@ -603,7 +603,7 @@ const SPIKE=(()=>{const f=(s,ph,lean,tilt,nh,fh,nf,ff,o)=>[s,{rot:0,hx:.5,ball:0
 const ease=(a,b,u)=>{const o={...b};for(const k in b){const p=a[k],q=b[k];if(Array.isArray(q)&&p)o[k]=q.map((v,i)=>lerp(p[i],v,u));else if(typeof q==='number'&&typeof p==='number'&&k!=='skin'&&k!=='bulk')o[k]=lerp(p,q,u)}return o};
 const shown_=()=>S.over>1.1&&(!S.spike||S.spike.done||S.over>4);                          // the next play waits for the spike
 // a clear patch of the end zone near him, so the spike is not lost in the pile
-function clearing(p){const L=cast().filter(q=>q!==p),room=(x,d)=>Math.min(40,...L.map(q=>Math.hypot(q.x-x,(q.d-d)*.8)));let best={x:p.x,d:p.d},v=room(p.x,p.d)+6;
+function clearing(p){const L=cast().filter(q=>q!==p),room=(x,d)=>Math.min(40,...L.map(q=>Math.hypot(q.x-x,(q.d-d)*.8)));let best={x:Math.max(p.x,GOAL+8),d:p.d},v=p.x<GOAL+4?-1e9:room(p.x,p.d)+6;
   for(let x=GOAL+12;x<=GOAL+57;x+=9)for(let d=clamp(p.d-90,22,BOT-22);d<=Math.min(BOT-22,p.d+90);d+=12){const s=room(x,d)-Math.hypot(x-p.x,d-p.d)*.22;if(s>v){v=s;best={x,d}}}return best}
 function party(dt){if(S.prop)bounce(S.prop,dt);const k=S.spike;if(!k||S.phase!=='over')return;const p=k.p;
   if(k.x===undefined){const flat=p.down||Sim.mag(p)>.4;if(S.over<(flat?.95:.5))return;Object.assign(k,{x:p.x,d:p.d,at:S.t+(flat?.45:0),up:flat,from:posed(p),to:clearing(p)});if(S.sim)for(const T of S.sim.tacklers)if(T.grip>0){T.grip=0;T.free=S.sim.t}if(S.ball&&S.ball.free)S.ball=null}
@@ -701,8 +701,8 @@ const stamp={},pic=(key,W,H,paint,soft)=>{let c=stamp[key];if(!c){c=stamp[key]=d
 function glow(x,y,r,col,a){if(a<=0)return;const c=pic(col,128,128,t=>{const q=t.createRadialGradient(64,64,0,64,64,64);q.addColorStop(0,`rgba(${col},1)`);q.addColorStop(.35,`rgba(${col},.42)`);q.addColorStop(1,`rgba(${col},0)`);t.fillStyle=q;t.fillRect(0,0,128,128)});
   g.globalAlpha=Math.min(1,a);g.drawImage(c,(x-r)*Z,(y-r)*Z,2*r*Z,2*r*Z);g.globalAlpha=1}
 const beam=(key,W,H,col,pts)=>pic(key,W*Z,H*Z,t=>{const q=t.createLinearGradient(0,0,0,H*Z);q.addColorStop(0,`rgba(${col},1)`);q.addColorStop(1,`rgba(${col},0)`);t.fillStyle=q;t.beginPath();pts.forEach(([x,y])=>t.lineTo(x*Z,y*Z));t.fill()});
-function ring(x,y,r,col,time){r=Math.round(r);const n=((time*14|0)%9+9)%9,W=2*r+6,m=r+2,h=Math.ceil(r*.38)+2,c=pic('ring'+r+col+n,W,2*h+4,t=>{
-  for(const[c,o]of[['rgba(26,20,40,.65)',1],[col,0]]){t.fillStyle=c;for(let i=0;i<72;i++){const a=i/72*6.283;if((i+n)%9<6)t.fillRect(Math.round(m+r*Math.cos(a)),Math.round(h+r*.38*Math.sin(a))+o,2,o+1)}}},1);
+function ring(x,y,r,col,time){r=Math.round(r);const n=((time*14|0)%9+9)%9,W=2*r+6,m=r+2,h=Math.ceil(r*.45)+2,c=pic('ring'+r+col+n,W,2*h+4,t=>{
+  for(const[c,o]of[['rgba(26,20,40,.65)',1],[col,0]]){t.fillStyle=c;for(let i=0;i<72;i++){const a=i/72*6.283;if((i+n)%9<6)t.fillRect(Math.round(m+r*Math.cos(a)),Math.round(h+r*.45*Math.sin(a))+o,2,o+1)}}},1);
   w.drawImage(c,Math.round(x)-m,Math.round(y)-h)}
 const motes=Array.from({length:46},()=>({x:R()*VW,y:R()*VH,s:.4+R(),p:R()*6}));
 let clock=0,lite=false,redraw=99,turnOf=0;
@@ -775,18 +775,20 @@ function draw(){
     if(up)w.drawImage(A.field,cam-cam%6+c*6,32+r*7,6,5,c*6-cam%6,31+r*7-cy,6,5)}
   const line=(x,c)=>{w.fillStyle=c;w.fillRect(Math.round(PX(x))-cam-1,FY-cy,2,Math.round(BOT*KD))};if(!G.ko||S.told){line(LOS,'rgba(90,170,255,.6)');if(!S.ret&&!S.kick)line(GAIN,'rgba(255,214,70,.85)')}
   const T=S.aim&&S.aim.on?S.aim:S.ball&&!S.ball.dead&&!S.ball.free?S.ball.to:null;
-  if(T){const c=S.aim&&S.aim.on?clamp(spread(dist(S.qb,T))*KX*1.6,9,70):13;ring(PX(T.x)-cam,PY(T.y)-cy,c,'#ffe9a0',clock);ring(PX(T.x)-cam,PY(T.y)-cy,5,'#ffc452',-clock+99)}
+  if(T){const c=S.aim&&S.aim.on?clamp(spread(dist(S.qb,T))*KX*1.6,9,70):13;const X=Math.round(PX(T.x))-cam,Y=Math.round(PY(T.y))-cy;
+    // The field is seen from above at a slant, so a spot on the grass is a good three yards away from a man's chest on the screen. The circle floats at chest height, where he catches it: put it on his body and the ball goes to him.
+    w.fillStyle='rgba(16,18,46,.5)';w.fillRect(X-4,Y-1,9,3);w.fillRect(X-2,Y-2,5,5);w.fillStyle='rgba(255,233,160,.45)';for(let y=3;y<CHEST-3;y+=3)w.fillRect(X,Y-y,1,2);ring(X,Y-CHEST,c,'#ffe9a0',clock)}
   if(S.go&&S.phase==='live'&&!S.go.tuck&&!S.go.auto)ring(PX(S.go.x)-cam,PY(S.go.y)-cy,7,'#bfe6ff',clock);
   // a receiver's ring lights up once the quarterback notices he is open; better awareness sees it sooner
   if(!M&&!S.kick&&!S.open_field)playArt(cam,cy);if(S.kick&&S.kick.land&&S.phase==='air'&&!(S.ball.hops)){const q=S.kick.land;ring(PX(q.x)-cam,PY(q.d)-cy,13,'#ffe9a0',clock);ring(PX(q.x)-cam,PY(q.d)-cy,5,'#ffc452',-clock+99)}if(!M&&S.kind==='pass'&&(S.phase==='ready'||S.phase==='live'))for(const p of S.routes){const o=S.phase==='live'&&(S.open[p.num]||0)>.55-.35*sk(S.qb.k.qa);ring(PX(p.x)-cam,PY(p.y)-cy,o?12:9,o?'#ffe066':'#c9b48a',clock)}
   const b=S.ball;if(b){w.fillStyle='rgba(16,18,46,.5)';w.fillRect(Math.round(PX(b.x)-cam)-3,Math.round(PY(b.y))-cy,7,2)}
   if(rp){people(rp.men,rp.ball,cam);sights(rp.t,cam);flags(rp.t,cam);return replayView(rp,cam)}
 
-  people(snapShot(),stray(),cam);flags(S.t,cam);
+  people(snapShot(),stray(),cam);flags(S.t,cam);if(T)ring(PX(T.x)-cam,PY(T.y)-CHEST-cy,5,'#ffc452',-clock+99);
   // goalpost, 18.5 feet between the uprights
   for(const gx of[Math.round(PX(GOAL+80))-cam,Math.round(PX(OWN-80))-cam])if(gx<VW+20&&gx>-20){const gy=Math.round(PY(MID))-cy,o=gx+cam>832?1:-1,seg=(x0,y0,x1,y1,c)=>{w.fillStyle=c;const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++)w.fillRect(Math.round(gx+o*lerp(x0,x1,i/n)),Math.round(gy+lerp(y0,y1,i/n)),2,2)};      // seen a little from the corner, so both uprights show
     seg(-5,18,5,-18,'rgba(16,18,46,.35)');    seg(4,0,4,-20,'#8a6c14');seg(4,-20,0,-20,'#8a6c14');seg(5,-38,5,-80,'#e0b52e');seg(-5,-2,5,-38,'#ffd23e');seg(-5,-2,-5,-44,'#ffd23e')}
-  if(S.aim&&S.aim.on){const q=S.qb,n=24,d=dist(q,S.aim);for(let i=1;i<n;i++){const t=(i+clock*3%1)/n;if(t<1){const x=Math.round(PX(lerp(q.x+7,S.aim.x,t))-cam),y=Math.round(PY(lerp(q.y,S.aim.y,t))-lerp(21,0,t)-(4+d*d*.00042+d*.03)*4*t*(1-t))-cy;w.fillStyle='#2a1420';w.fillRect(x-1,y-1,4,4);w.fillStyle='#ffd45a';w.fillRect(x,y,2,2)}}}
+  if(S.aim&&S.aim.on){const q=S.qb,n=24,d=dist(q,S.aim);for(let i=1;i<n;i++){const t=(i+clock*3%1)/n;if(t<1){const x=Math.round(PX(lerp(q.x+7,S.aim.x,t))-cam),y=Math.round(PY(lerp(q.y,S.aim.y,t))-lerp(21,CHEST,t)-(4+d*d*.00042+d*.03)*4*t*(1-t))-cy;w.fillStyle='#2a1420';w.fillRect(x-1,y-1,4,4);w.fillStyle='#ffd45a';w.fillRect(x,y,2,2)}}}
   if(!b&&S.kick&&S.phase!=='air'&&S.kick.k!=='punt')ballAt(PX(S.kick.spot.x)-cam,PY(MID)-3-cy,1.4);
   if(b)ballAt(PX(b.x)-cam,PY(b.y)-b.z-cy,b.free?b.ang:b.dead?.3:lerp(-.5,.5,b.t)*SD());
   for(const q of S.dust){w.fillStyle=q.col||(q.hot?'#ffe09a':night?'#6f9a5a':'#a8b45a');w.fillRect(Math.round(q.x-cam),Math.round(q.y-cy),q.hot||q.col?2:1,q.hot||q.col?2:1)}
@@ -806,7 +808,7 @@ function draw(){
   const warm=night?1:.7;
   for(const q of S.trail)glow(q.x-cam,q.y-cy,3+q.life*8,'255,170,60',q.life*.42*warm);
   if(b&&!b.dead){glow(PX(b.x)-cam,PY(b.y)-b.z-cy,14,'255,205,120',.85*warm);glow(PX(b.x)-cam,PY(b.y)-cy,40,'255,165,60',.36*warm)}
-  if(T)glow(PX(T.x)-cam,PY(T.y)-cy,30,'255,190,70',.4*warm);
+  if(T)glow(PX(T.x)-cam,PY(T.y)-CHEST-cy,30,'255,190,70',.4*warm);
   if(S.runner&&S.phase!=='over')glow(PX(S.runner.x)-cam,PY(S.runner.d)-10-cy,32,'255,205,110',.24*warm);
   if(S.cheer>2&&S.runner)glow(PX(S.runner.x)-cam,PY(S.runner.d)-10-cy,130,'255,190,90',.3*Math.min(1,S.cheer-2));
   for(const q of S.dust)if(q.hot)glow(q.x-cam,q.y-cy,6,'255,200,90',Math.min(1,q.life)*.5);
