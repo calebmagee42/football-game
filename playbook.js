@@ -76,10 +76,11 @@ const ZONES={
   c4:{CS:[13,18.5,8,1],CW:[13,-18.5,8,1],FS:[13,-7,8,1],SS:[13,7,8,1],N:[7,12.5,8],M:[9.5,0,7],W:[7,-11.5,8],S:[7,12.5,8]}};
 ZONES.stop=ZONES.c3;
 // the computer's defense reacts to the down: more two-deep looks when you need a lot, a loaded box when you need a little
-function pick(rnd,to=10,down=1,tell){const W={};for(const k in COVERS)W[k]=COVERS[k].w;if(tell){const{short:s,deep:d,run:r}=tell;W.c1*=1+1.3*s-.5*d;W.c2*=1+1.1*s+.6*d;W.c3*=1-.4*s;W.c4*=1+1.4*d-.5*s;W.stop+=22*r}if(down>2&&to>=7){W.c4*=1.7;W.c2*=1.6;W.c3*=.8}if(to<=2&&down>1){W.stop=45;W.c1*=1.5;W.c4*=.4;W.c2*=.4}if(down>2&&to>=4&&to<12)W.c0=5;
+// st is the club's style: how much more or less than the league it plays each coverage
+function pick(rnd,to=10,down=1,tell,st){const W={};for(const k in COVERS)W[k]=COVERS[k].w;if(st)for(const k in st.cover)W[k]=k==='stop'?W[k]+st.cover[k]:W[k]*st.cover[k];if(tell){const{short:s,deep:d,run:r}=tell;W.c1*=1+1.3*s-.5*d;W.c2*=1+1.1*s+.6*d;W.c3*=1-.4*s;W.c4*=1+1.4*d-.5*s;W.stop+=22*r}if(down>2&&to>=7){W.c4*=1.7;W.c2*=1.6;W.c3*=.8}if(to<=2&&down>1){W.stop=45;W.c1*=1.5;W.c4*=.4;W.c2*=.4}if(down>2&&to>=4&&to<12)W.c0=5;
   let t=rnd()*Object.values(W).reduce((a,b)=>a+b,0);for(const k in W){t-=W[k];if(t<0)return k}return'c3'}
 // Lines the defense up against what it sees. Extra tight ends or a fullback bring in a third linebacker (S) for the slot corner (N).
-function defend(C,cover,rnd,force,tell){
+function defend(C,cover,rnd,force,tell,st){
   const zero=cover==='c0',box=cover==='stop';if(zero)cover='c1';if(box)cover='c3';const c=COVERS[zero?'c0':box?'stop':cover],heavy=!C.men.H,s=C.s,M=C.men,near=Object.keys(M).filter(k=>'XZHYU'.includes(k)),top=near.filter(k=>M[k].y<0).sort((a,b)=>M[a].y-M[b].y),bot=near.filter(k=>M[k].y>0).sort((a,b)=>M[b].y-M[a].y);
   const strong=s>0?bot:top,weak=s>0?top:bot,W=k=>M[k].y,D={},press=tell?rnd()<tell.short*.85:0,off=(cover==='c2'?4.5:cover==='c1'?5:7)*(press?.45:1);      // burned underneath too often, the corners walk up: short throws get harder and the deep ball opens behind them
   D.CS={x:off,y:W(strong[0])-s*.6};D.CW={x:off,y:W(weak[0])+s*.6};
@@ -91,7 +92,7 @@ function defend(C,cover,rnd,force,tell){
   D.FS=rot&&!show?{x:13.5,y:0}:{x:13.5,y:-down*7};D.SS=rot&&!show?{x:7,y:down*9}:{x:12.5,y:down*7};
   D.M={x:5.2,y:(rnd()-.5)*1+(heavy?s*.6:ns*2)};D.W={x:5.2,y:(heavy?-s*4.2:-ns*2.6)+(rnd()-.5)};
   if(box){D.SS.x=4.6;D.SS.y=down*6.4;D.FS.x=11.5;D.M.x=D.W.x=4.4}
-  const blitz=force===undefined?rnd()<c.blitz*(tell?1-.5*tell.short+.4*tell.deep:1):force,who=blitz?(rnd()<.5?'M':'W'):null;
+  const blitz=force===undefined?rnd()<c.blitz*(st?st.blitz:1)*(tell?1-.5*tell.short+.4*tell.deep:1):force,who=blitz?(rnd()<.5?'M':'W'):null;
   if(cover==='c1'){
     const left=near.filter(k=>k!==strong[0]&&k!==weak[0]);
     D.CS.man=strong[0];D.CW.man=weak[0];

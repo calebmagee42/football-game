@@ -78,25 +78,27 @@ function place(team,x){const y=Math.round((x-OWN)/YD);return y===50?'MIDFIELD':(
 function togo(G){const l=(G.gain-G.los)/YD;return G.gain>=GOAL?'GOAL':l<.5?'INCHES':''+Math.max(1,Math.round(l))}
 const downs=G=>G.ko?'KICKOFF':G.try?'THE TRY':ord(G.down)+' AND '+togo(G),time=G=>{const s=Math.ceil(G.clock);return(s/60|0)+':'+String(s%60).padStart(2,'0')},quarterName=G=>G.q>4?'OT':'Q'+G.q;
 // ---------- the computer's coach: what to do on this down ----------
-function plan(G,rnd,Book){
+// st is the club's style (teams.js): run moves how often it runs, go how bold it is on fourth down, forms and plays what it likes to call
+function plan(G,rnd,Book,st){
   const me=G.poss,lead=G.score[me]-G.score[1-me],far=(GOAL-G.los)/YD,fg=far+17,to=(G.gain-G.los)/YD,late=G.q>=4,t=G.clock;
   if(G.ko)return{kick:'ko',onside:late&&lead<0&&(t<45||t<100&&lead<-8)};
-  const keep=p=>({form:'tight',play:p,flip:false}),go=w=>to<=1&&!G.try&&rnd()<.4?keep('sneak'):scrimmage(G,rnd,Book,w);
+  const keep=p=>({form:'tight',play:p,flip:false}),go=w=>to<=1&&!G.try&&rnd()<.4?keep('sneak'):scrimmage(G,rnd,Book,w,st);
   if(!G.try&&late&&lead>0&&t<=(4-G.down+(G.run?1:0)-G.to[1-me])*20&&G.los>OWN+40)return keep('kneel');
   if(G.try)return late&&[-2,-5,1,-10,5].includes(lead)?go(.45):{kick:'xp'};
   if((G.q===2||late&&lead<=0&&lead>=-3)&&t<8&&fg<=58)return{kick:'fg'};
   if(G.down===4){
     if(late&&lead<0&&(t<70&&(lead<-3||fg>57)||t<25&&fg>57))return go(.1);
-    if(fg<=55&&!(late&&lead<-3&&t<100)&&!(to<=1&&far<4&&rnd()<.5))return{kick:'fg'};
-    if(to<=1.5&&far<=52||to<=3&&far<45)return go(.5);
+    if(fg<=55&&!(st&&st.go>0&&to<=2&&far<40&&rnd()<st.go)&&!(late&&lead<-3&&t<100)&&!(to<=1&&far<4&&rnd()<.5))return{kick:'fg'};
+    const b=st?st.go:0;if(b>0&&rnd()<b&&to<=(far<60?3.5:1.2)&&far>4&&far<72&&!(late&&lead>0))return go(.5);
+    if(!(b<0&&rnd()<-b)&&(to<=1.5&&far<=52||to<=3&&far<45))return go(.5);
     return far<=38&&late&&lead<0?go(.2):{kick:'punt'}}
   let run=G.down===1?.5:to<=2?.68:to<=6?.42:to<=11?.27:.15;if(G.down===3&&to>3)run=to>8?.06:.12;
-  if(far<4)run=Math.max(run,.55);if((late||G.q===2)&&t<60&&lead<=0)run*=.25;if(late&&lead>0)run=lead>8||t<90?.82:Math.max(run,.6);if(late&&lead<-8)run*=.4;
+  if(st)run=clamp(run+st.run*(G.down===3&&to>3?.4:1),.04,.9);if(far<4)run=Math.max(run,.55);if((late||G.q===2)&&t<60&&lead<=0)run*=.25;if(late&&lead>0)run=lead>8||t<90?.82:Math.max(run,.6);if(late&&lead<-8)run*=.4;
   return go(run)}
-function scrimmage(G,rnd,Book,run){
-  const F={spread:28,trips:26,ace:24,iform:11,tight:11},want=rnd()<run,far=(GOAL-G.los)/YD,L=[];
+function scrimmage(G,rnd,Book,run,st){
+  const F=st?st.forms:{spread:28,trips:26,ace:24,iform:11,tight:11},want=rnd()<run,far=(GOAL-G.los)/YD,L=[];
   for(const f in F)for(const p of Book.FORMS[f].plays)if(Book.isRun(p)===want){let v=F[f]/Book.FORMS[f].plays.filter(q=>Book.isRun(q)===want).length;
-    if(p==='screen')v*=.4;if(far<12&&['verts','dagger','papost','pacross'].includes(p))v*=.15;if(p==='draw'&&(G.gain-G.los)/YD<4)v*=.2;if(p==='iso'&&(G.gain-G.los)/YD<3)v*=2;L.push([v,f,p])}
+    if(p==='screen')v*=.4;if(st&&st.plays[p])v*=st.plays[p];if(far<12&&['verts','dagger','papost','pacross'].includes(p))v*=.15;if(p==='draw'&&(G.gain-G.los)/YD<4)v*=.2;if(p==='iso'&&(G.gain-G.los)/YD<3)v*=2;L.push([v,f,p])}
   let t=rnd()*L.reduce((a,l)=>a+l[0],0);for(const[v,f,p]of L)if((t-=v)<=0)return{form:f,play:p,flip:rnd()<.5};return{form:'spread',play:'insidezone',flip:false}}
 return{names,ends,drift,kickoff,timeout,late,value,after,place,fresh,own,give,apply,tick,quarter,delay,half,plan,spot,downs,time,quarterName,kickYards,turn,OWN,GOAL,QUARTER,PLAY}})();
 if(typeof module!=='undefined')module.exports=Drive;
