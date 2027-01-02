@@ -67,6 +67,7 @@ function drift(G,rnd=Math.random){const[x,y]=G.wind,m=Math.hypot(x,y)/3.9,b=()=>
 const ends=G=>G.q===3||G.q===4?1:0;
 function quarter(G,rnd){
   const[a,b]=G.score,s=names(G);
+  if(G.must&&G.q===5&&a===b&&!G.fin){G.clock=QUARTER;G.pc=PLAY;G.run=0;G.to=[2,2];drift(G,rnd);kickoff(G,rnd()<.5?0:1);G.more=(G.more||0)+1;G.card={msg:'STILL TIED',sub:G.otp>=2?'THE NEXT SCORE WINS IT':'OVERTIME GOES ON'};return}
   if(G.fin||G.q===5||G.q===4&&a!==b){G.fin=1;G.over=1;G.card={msg:a>b?'YOU WIN':a<b?'YOU LOSE':'TIE GAME',sub:'FINAL: '+s,end:1};return}
   G.clock=QUARTER;G.q++;G.pc=PLAY;G.run=0;drift(G,rnd);
   if(G.q===2||G.q===4){G.card={msg:'END OF THE '+ord(G.q-1),sub:s};return}
