@@ -1,6 +1,6 @@
 // Everything Gus and Deke can say around a game, sorted by what the line is about, so a new club only needs a play style ("look") to have a full set of them.
 // Lines.pick never repeats one until every other line that fits has been used: what was said is kept in the statistics, newest last.
-// {t} the club, {o} the other one, {q} its passer, {r} its runner, {s} its star, {w} winner, {l} loser, {n} a number, {day} today or tonight, {now} this morning or this evening
+// {deg} the temperature. {t} the club, {o} the other one, {q} its passer, {r} its runner, {s} its star, {w} winner, {l} loser, {n} a number, {day} today or tonight, {now} this morning or this evening
 const Lines=(()=>{
 const B={
 // ---- play styles: what to expect from a club
@@ -93,6 +93,58 @@ Short yardage is where the {t} live. They have the furniture in there and everyt
 They want you tired, and then they want you to be tired some more.
 Tackle {r} low, tackle him together, and then do it twenty five more times.`,
 // ---- the weather
+indoor:`Roof over our heads, no wind, no rain. If the ball goes the wrong way {day}, somebody threw it there.
+I left my coat in the car. Football indoors, Gus, it spoils you.
+Seventy degrees in here, the same as last week and the same as next week.
+Kickers love this place. Nothing moves the ball but their foot.
+No wind, no weather and no excuses. That's what you get under a roof.
+It is loud in here already. The noise goes up, hits the roof and comes right back down.
+A fast track and still air. I expect some points.
+You can forget the forecast in here. The only thing that falls is confetti.
+The passers are smiling. The ball goes exactly where they send it under this roof.
+Same light, same air, same footing for everybody. May the better team win.`,
+indoor_bad:`It is nasty outside and we don't care one bit. We have a roof.
+I watched people run in from the parking lot, soaked and shaking. In here it's seventy degrees.
+You should see it out there, Gus. And then you should be glad we're in here.
+Whatever is coming down outside, it stays outside. Perfect conditions on this field.
+They built this roof for days like this one. Worth every penny.`,
+windy:`Look at the flags. That wind has a mind of its own {day}.
+Long kicks are going to be an adventure in this wind. Aim at the parking lot and hope.
+It is blowing out there. Passers, keep it low and throw it hard.
+Watch the ribbons on the goal posts. They will tell you more than the kicker can.
+Whoever has the wind at his back in the fourth quarter has an extra player.
+The wind took my notes, Gus. I'll have to do this one from memory.
+I saw a warm up kick start outside the post and come back in. Strange things will happen.`,
+cold:`Bright and bitter. It hurts to catch the ball on a day like this.
+That sun is only for show. It is {deg} degrees down there.
+You can see every man's breath at the line. That tells you enough.
+A cold ball is a hard ball. Ask the receivers' fingers.
+{deg} degrees. The linemen come out in short sleeves anyway, because linemen are like that.
+Keep the legs moving, keep the hands warm. The bench heaters are the best seats in the house.
+The ball doesn't fly as far when it's this cold. Kickers know it.`,
+// ---- the place, and its crowd. site0 is the home of the first club, and so on; site4 is the league's own stadium
+site0:`The furnace is lit behind the end zone, and these people are louder than the mill ever was.
+You can smell the coal smoke in here. Embers fans say it helps the digestion.
+They bang on the steel beams when it is third down. I still hear it on Tuesdays.
+The Foundry is a hard place to visit. The seats are hard, the people are harder.`,
+site1:`The Northmen built a longhouse at the end of their own field. They walk out of it like they own the winter.
+Frosthall Dome keeps the snow out and the noise in. Visiting teams would take the snow.
+Listen to those horns. Every Northmen fan brought one, and every one of them is out of tune.
+You come to Frosthall, you hit somebody, you get hit. That's the tour.`,
+site2:`The lighthouse lights up when the Tides score. Sailors hate it.
+You can see the water from the top row here. You can see the gulls eyeing your lunch, too.
+Breakwater Field, right on the harbor. Nobody stays dry and nobody complains.
+Three decks of Tides fans and one foghorn. I don't know which one is louder.`,
+site3:`That scoreboard hangs there like a planet. I keep waiting for it to grow rings.
+The Observatory. Cowboy hats and telescopes, and somehow it works.
+They turn that roof like a camera. I have seen it open ten times and I still stop talking.
+Comets fans tell me you can hear this place from orbit. I believe about half of what they tell me.`,
+site4:`Neutral ground, half the building in each color. I have never heard noise like it.
+PFL Stadium belongs to nobody. In about three hours it belongs to somebody.
+Two sets of fans and not one empty seat. Three decks, all the way around.`,
+spun:`The ball stopped on the {t}, so they get the home locker room and the home shirts {day}.
+A spin of the football made the {t} the home team. The {o} wear white and call the coin.
+It pointed at the {t}. Home team, home bench, and the {o} are the visitors.`,
 sunny_day:`Not a cloud to worry about. This is a day for throwing the football.
 Sun is out, grass is dry, and I forgot my hat.
 If you drop one {day}, don't look at the sky. There is nothing up there to blame.
@@ -102,7 +154,7 @@ It is the kind of day you skip work for. Good thing this is my work.
 The only problem is the sun in your eyes on a high punt. Somebody will find out.
 You could not draw up a nicer day for football.
 Dry ball, dry field. Any fumble {day} belongs to the man who made it.
-Warm sun and a full house. That is the good life, Gus.`,
+Sunshine and a full house. That is the good life, Gus.`,
 sunny_eve:`Clear skies and a cool night. No excuses for anybody.
 You can count every star up there. Let's find a few down here.
 Lights on, sky clear. This is the picture on the ticket.
@@ -112,8 +164,8 @@ Not a cloud, just the moon and seventy thousand of our closest friends.
 There is a little chill in the air. Just enough to make the hits sound louder.
 Nights like this, you can hear the pads from up here.
 I would play in this. I would pull something, but I'd play.
-Cool, calm and clear. The weather did its job. Now it's their turn.`,
-cloudy:`Grey skies, no wind to speak of. Good football weather if you ask me.
+Cool, dry and clear. The weather did its job. Now it's their turn.`,
+cloudy:`Grey skies from wall to wall. Good football weather if you ask me.
 It's all cloud up there, which means no sun in anybody's eyes. Receivers love it.
 It looks like rain, it smells like rain, and it isn't raining. We'll take it.
 Flat grey from here to the parking lot. The football doesn't mind.

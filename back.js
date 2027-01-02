@@ -14,6 +14,8 @@ const c_=h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255),X={F:'d5dae0',K:'1a1
 const T0={home:{H:'d9482b',h:'a32f24',L:'f58a5c',W:'fff1d6',J:'d9482b',j:'a32f24',N:'fff1d6',T:'fff1d6',P:'fff1d6',q:'cdb99c',O:'d9482b'},riv:{H:'24507a',h:'183656',L:'4f8fc0',W:'f2b632',J:'2a5d8e',j:'183656',N:'f2b632',T:'f2b632',P:'c9d3dc',q:'8f9cac',O:'24507a'},
 tide:{H:'22a3a2',h:'14747a',L:'6fd8d2',W:'ffffff',J:'22a3a2',j:'14747a',N:'ffffff',T:'ffffff',P:'e4f3ef',q:'a9c9c6',O:'22a3a2'},comet:{H:'5a3590',h:'3a2066',L:'9468cf',W:'ffb52e',J:'5f3a98',j:'3a2066',N:'ffe08a',T:'ffb52e',P:'f0c060',q:'b8862e',O:'5a3590'},
 ref:{H:'f4f1e6',h:'cfc9b8',L:'ffffff',W:'c98a5b',J:'f4f1e6',j:'d5d0c0',N:'1d1f29',T:'f4f1e6',P:'2c2f3c',q:'1b1d27',O:'20222c'}};
+// white shirts on the road, over the club's dark pants
+T0.homeA={...T0.home,J:'f8efdc',j:'d8c6a8',N:'b8301e',T:'d9482b',P:'bf3d28',q:'962c22'};T0.rivA={...T0.riv,J:'f0f5fb',j:'c0d0e2',N:'24507a',T:'2a5d8e',P:'28527c',q:'1b3b5c'};T0.tideA={...T0.tide,J:'ffffff',j:'c6dcdc',N:'14747a',T:'1f9796',P:'1f9192',q:'14696e'};T0.cometA={...T0.comet,J:'f6f1fd',j:'cbbde2',N:'5f3a98',T:'6a3fb0',P:'5f3a98',q:'432878'};
 const TEAM={};for(const t in T0){TEAM[t]={};for(const k in{...X,...T0[t]})TEAM[t][k]=c_({...X,...T0[t]}[k])}
 const SKIN=[['c98a5b','a5663f'],['8d5a3b','6b4029'],['e0a878','b97d52'],['6f4530','543222']].map(q=>({S:c_(q[0]),s:c_(q[1])}));
 const memo={};

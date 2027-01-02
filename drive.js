@@ -62,7 +62,7 @@ function tick(G,dt,playing){
   return G.clock<=0&&!G.try?'quarter':G.pc<=0?'play':''}
 const names=G=>'YOU '+G.score[0]+', CPU '+G.score[1];
 // between quarters the wind settles somewhere new: hardly at all on a calm day, a good deal on a windy one
-function drift(G,rnd=Math.random){const[x,y]=G.wind,m=Math.hypot(x,y)/3.9,b=()=>rnd()+rnd()+rnd()-1.5,a=b()*(.12+.035*m),k=Math.max(.5,1+b()*(.15+.02*m)),c=Math.cos(a)*k,s=Math.sin(a)*k;G.wind=[x*c-y*s,x*s+y*c]}
+function drift(G,rnd=Math.random){if(G.roof)return;const[x,y]=G.wind,m=Math.hypot(x,y)/3.9,b=()=>rnd()+rnd()+rnd()-1.5,a=b()*(.12+.035*m),k=Math.max(.5,1+b()*(.15+.02*m)),c=Math.cos(a)*k,s=Math.sin(a)*k;G.wind=[x*c-y*s,x*s+y*c]}
 // the teams change ends for the second half. The picture still runs the same way for you, so it is the stadium and its wind that turn round
 const ends=G=>G.q===3||G.q===4?1:0;
 function quarter(G,rnd){
