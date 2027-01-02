@@ -14,9 +14,14 @@ function table(s){const R=[0,1,2,3].map(k=>row(s.games,k)),h=r=>{const L=R.filte
 function fate(s,k){const left=s.games.filter(g=>!g.s);if(!left.length)return table(s).slice(0,2).some(r=>r.k===k)?'in':'out';if(left.length>6)return'';const base=[0,1,2,3].map(q=>{const r=row(s.games,q);return r.pts});let sure=1,hope=0,win=1;
   for(let m=0;m<1<<left.length;m++){const p=[...base];left.forEach((g,i)=>p[m>>i&1?g.a:g.b]++);const o=p.filter((v,q)=>q!==k),ok=o.filter(v=>v>=p[k]).length<2;if(!ok)sure=0;if(o.filter(v=>v>p[k]).length<2)hope=1;const i=left.findIndex(g=>g.w===s.week&&(g.a===k||g.b===k));if(i<0||((m>>i&1)===(left[i].a===k?1:0)&&!ok))win=0}
   return sure?'in':!hope?'out':win?'win':''}
+// what the race would look like if club a beat club b (or lost, or tied) this week; and whether losing this week ends a club's season
+const after=(s,a,b,x,y)=>({...s,week:s.week+1,games:s.games.map(g=>g.w===s.week&&!g.s&&(g.a===a&&g.b===b||g.a===b&&g.b===a)?{...g,s:g.a===a?[x,y]:[y,x]}:g)});
+const brink=(s,k)=>{const g=s.games.find(g=>g.w===s.week&&!g.s&&(g.a===k||g.b===k));return!!g&&fate(s,k)!=='out'&&fate(after(s,k,g.a===k?g.b:g.a,0,1),k)==='out'};
+// the season as it stood before the last week was played
+const before=s=>({...s,final:null,week:s.week-1,games:s.games.map(g=>g.w===s.week-1?{...g,s:undefined}:g)});
 const mine=s=>s.final?s.final.mine?s.final:null:s.games.find(g=>g.mine&&g.w===s.week),other=s=>s.games.find(g=>!g.mine&&g.w===s.week);
 // the men's lines, added up over the season, keyed club:slot. swap says which club was team 0 and which team 1
-function add(s,p,clubs){const K=['att','cmp','paY','paTD','int','ru','ruY','ruTD','rec','reY','reTD','tk','sk','pick','pbu'];for(const k in p){const L=s.tot[clubs[+k[0]]+k.slice(1)]||(s.tot[clubs[+k[0]]+k.slice(1)]={});for(const f of K)if(p[k][f])L[f]=(L[f]||0)+p[k][f]}}
+function add(s,p,clubs){const K=['att','cmp','paY','paTD','int','ru','ruY','ruTD','rec','reY','reTD','tk','sk','pick','pbu','retTD','defTD','ret','retY','fg','fgA','xp','xpA','blk'];for(const k in p){const L=s.tot[clubs[+k[0]]+k.slice(1)]||(s.tot[clubs[+k[0]]+k.slice(1)]={});for(const f of K)if(p[k][f])L[f]=(L[f]||0)+p[k][f]}}
 // a game you are not in: one of the real computer games between these two clubs, never the same one twice in a season
 function sim(s,g,title,rnd=Math.random){const x=Math.min(g.a,g.b),y=Math.max(g.a,g.b),key=x+'-'+y,U=s.used[key]||(s.used[key]=[]),L=RESULTS[key].map((r,i)=>i).filter(i=>!U.includes(i)&&(!title||RESULTS[key][i].s[0]!==RESULTS[key][i].s[1])),i=L[rnd()*L.length|0],r=RESULTS[key][i];U.push(i);g.s=g.a===x?[...r.s]:[r.s[1],r.s[0]];add(s,r.p,[x,y]);return{p:r.p,clubs:[x,y]}}
 // your game is over: points for you and for them, and the men's lines. The rest of the week is played too, and after week 6 the title game is set
@@ -24,5 +29,5 @@ function played(s,a,b,p,rnd=Math.random){const g=mine(s);if(!g||g.s||s.done)retu
   sim(s,other(s),0,rnd);s.week++;if(s.week>=WEEKS){const[x,y]=table(s).map(r=>r.k),m=x===s.side||y===s.side;s.final=m?{a:s.side,b:x===s.side?y:x,mine:1}:{a:x,b:y}}}
 const champ=s=>s.done?s.final.s[0]>s.final.s[1]?s.final.a:s.final.b:-1;
 const met=(s,a,b)=>s.games.filter(g=>g.s&&(g.a===a&&g.b===b||g.a===b&&g.b===a)).map(g=>score(g,a));
-return{WEEKS,fresh,row,table,fate,mine,other,add,sim,played,champ,met,score}})();
+return{after,brink,before,WEEKS,fresh,row,table,fate,mine,other,add,sim,played,champ,met,score}})();
 if(typeof module!=='undefined')module.exports=Season;

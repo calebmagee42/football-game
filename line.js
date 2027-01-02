@@ -10,7 +10,7 @@ const MOVE={
   rip:{name:'Rip',kind:'strength',hands:.74,burst:62,push:1,dur:.5,lean:f=>.7+.45*f},
   swim:{name:'Swim',kind:'finesse',hands:.8,burst:74,push:.5,dur:.44,lean:f=>.4+.95*f},
   spin:{name:'Spin',kind:'finesse',hands:.76,burst:86,push:.28,dur:.48,lean:f=>.12+1.3*f}};
-const HOLD=.04,PLAIN=.95;
+const HOLD=.04,PLAIN=.95,WEAR=[.3,1.5],WALL=4;
 function man(o){return{x:0,d:0,z:0,vx:0,vd:0,vz:0,tx:0,td:0,wx:0,wd:0,phase:0,down:0,downT:0,hitT:-9,face:1,side:0,load:0,legs:1,grip:0,ready:0,fw:.35,G:0,...o}}
 function create(set,seed=1){
   set={...SKILL,play:'pass',match:'one',move:'his',bw:310,dw:290,flags:'real',...set};
@@ -77,7 +77,7 @@ function seek(L,b,goal,dt){
   const gx=goal.x-T.x,gd=goal.d-T.d,gl=len(gx,gd)||1,q=15,E=mine(L,T);let px=T.x+gx/gl*q,pd=T.d+gd/gl*q;
   if(E.length){const e=E[0],sd=Math.sign((b.d-e.d)||1);px=T.x+gx/gl*12;pd=e.d+sd*13}
   const top=b.role!=='ol'&&!pass?b.top*.92:(pass?34:44)*(1+.18*sk(b.k.ft)),x=px-b.x,d=pd-b.d,l=len(x,d)||1;
-  if(pass&&!E.length&&l>14&&T.x-b.x>13&&L.t<1.1)steer(b,-15,cl(d*6,-top,top),190,dt);            // kick back and square up instead of lunging
+  if(pass&&!L.kick&&!E.length&&l>14&&T.x-b.x>13&&L.t<1.1)steer(b,-15,cl(d*6,-top,top),190,dt);            // kick back and square up instead of lunging
   else steer(b,x/l*Math.min(top,l*8),d/l*Math.min(top,l*8),190*(1+.3*sk(b.k.ft)),dt);
   b.face=T.x>b.x-2?1:-1;
   if(len(T.x-b.x,T.d-b.d)<REACH+(E.length?2.5:0)&&(!T.lunge||b.sure&&!T.hit&&!T.grip&&T===b.man))engage(L,b,T,E)}
@@ -111,10 +111,10 @@ function fight(L,T,E,g,n,gl,goal,dt,cue){
   // ---- the push: whoever has more behind it moves the other man
   const Pd=wt(T.m)*(1+.23*sk(T.k.pm))*T.fit*push*(L.t<(T.stone||0)?.6:1);
   let Pb=0;for(const e of E)Pb+=wt(e.m)*(1+.26*sk(e.k.str))*(1+.14*sk(pass?e.k.pb:e.k.rb))*(e.fit||1)*(.86+.28*e.fw)*(e===b?1:.8)*(.55+.45*Math.min(1,e.G*1.8));
-  if(L.game&&pass)Pb*=1-.09*cl(L.t-2.8,0,5);                              // nobody can hold a block forever
+  if(L.game&&pass)Pb*=1-WEAR[0]*cl(L.t-WEAR[1],0,5);                              // nobody can hold a block forever
   const diff=Pd-Pb,lean=mv&&mv.k==='bull'?.92:cl(.34+.55*(Pd/Pb-.75),.2,.85)*(pass?1:1.25);
   for(const e of E)e.fw+=(Math.min(1,lean)-e.fw)*dt*(mv&&mv.k==='bull'?1.9:2.6);
-  const vt=cl((pass?8:-10)+38*diff,L.game&&pass?-5:-26,36);T.va+=(vt-T.va)*Math.min(1,dt*5);
+  const vt=cl((pass?L.kick?WALL:8:-10)+38*diff,L.game&&pass?-5:-26,36);T.va+=(vt-T.va)*Math.min(1,dt*5);
   L.edge+=(cl(diff*1.6,-1,1)-L.edge)*Math.min(1,dt*8);
   // ---- sideways: his burst against the grip on him
   const grip=Math.min(1,E.reduce((s,e)=>s+e.G,0)),probe=burst?0:7*Math.sin(L.t*3+T.pick*6),tl=(burst+probe)*(1-.8*grip);
@@ -162,7 +162,7 @@ function finish(L){const{S,R,pass}=L;if(L.result)return;const r=S.result;
   if(L.result)L.result.won=!L.win||L.pass&&L.win.t>2.5}
 // ---- a live play in the game: the men are already on the field, each with his own size and skills
 function attach(o,seed){let s=seed*48271%2147483647||7;const rnd=()=>(s=s*48271%2147483647)/2147483647;rnd();const eye=()=>.6+.4*rnd();
-  const L={game:1,t:0,set:{flags:'real'},pass:o.pass,S:o.S,R:o.R,B:o.B,D:o.D,all:o.all,log:[],tags:[],fouls:[],flags:[],result:null,edge:0,press:0,rnd,lane:o.od,ran:!o.pass,ox:o.ox,od:o.od,
+  const L={game:1,kick:o.kick,t:0,set:{flags:'real'},pass:o.pass,S:o.S,R:o.R,B:o.B,D:o.D,all:o.all,log:[],tags:[],fouls:[],flags:[],result:null,edge:0,press:0,rnd,lane:o.od,ran:!o.pass,ox:o.ox,od:o.od,
     refs:[{who:'top sideline',x:o.ox-20+40*rnd(),d:o.box[0]-4,eye:eye()},{who:'bottom sideline',x:o.ox-20+40*rnd(),d:o.box[1]+4,eye:eye()},{who:'referee',x:o.ox-95-30*rnd(),d:o.od-20+40*rnd(),eye:eye()}]};
   for(const b of o.all)if(!b.def)ready(L,b);else ready(L,b,1);
   const taken=new Set,ol=o.B.filter(b=>b.role==='ol');for(const T of o.D.filter(t=>t.role==='dl')){const b=ol.filter(b=>!taken.has(b)).sort((a,b)=>Math.abs(a.d-T.d)-Math.abs(b.d-T.d))[0];if(b){b.man=T;taken.add(b)}}
@@ -176,5 +176,5 @@ function turn(L,o){Object.assign(L,{pass:false,air:0,S:o.S,R:o.R,B:o.B,D:o.D,win
 function stop(L){L.dead=1;for(const b of L.B)b.on=b.man=null;for(const T of L.D){T.mv=null;T.eng=0;if(L.S.ball)T.ext=0}}
 const flip=(L,b)=>{if(!b.mv||b.mv.k!=='spin')return false;const a=(L.t-b.mv.t)/b.mv.M.dur;return a>.22&&a<.72};
 function run(set,seed){const L=create(set,seed);while(!L.result)step(L);return L}
-return{attach,turn,stop,read,flip,fallStep,create,step,run,SKILL,MOVE,DT}})();
+return{WEAR,attach,turn,stop,read,flip,fallStep,create,step,run,SKILL,MOVE,DT}})();
 if(typeof module!=='undefined')module.exports=Line;
