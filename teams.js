@@ -12,7 +12,7 @@ const CLUBS=[
 12 QB 12 Cole_Maddox 6'3 218 1 0 * ac=99 arm=96 qa=98 el+4 sta=88 tou=86
 101 QB 7 Theo_Lindgren 6'2 212 3 -8
 102 QB 16 Jaylen_Prewitt 6'1 208 2 -14 el+10
-28 RB 24 Dante_Rollins 5'10 205 4 -1 el+4 hn+8 pw-6
+28 RB 24 Dante_Rollins 5'10 205 4 0 el+4 hn+8 pw-3
 103 RB 33 Marcus_Tibbs 5'11 216 2 -7
 104 RB 38 Eli_Sandoval 5'9 198 1 -10 hn+8
 44 FB 45 Bo_Hendrix 6'0 242 3 -6
@@ -27,9 +27,9 @@ const CLUBS=[
 87 TE 82 Isaiah_Mercer 6'4 250 2 -2
 109 TE 48 Caleb_Thorne 6'4 255 1 -8
 64 LT 76 Terrance_Boone 6'6 318 4 5 pb+4
-71 LG 64 Wyatt_Cobb 6'4 312 3 1 pb+6 rb-6
+71 LG 64 Wyatt_Cobb 6'4 312 3 1 pb+6 rb-1
 55 C 58 Miles_Abernathy 6'3 302 2 3 pb+4
-66 RG 67 Deshawn_Pike 6'4 320 4 1 pb+5 rb-4
+66 RG 67 Deshawn_Pike 6'4 320 4 1 pb+5 rb+1
 72 RT 73 Lars_Hedstrom 6'6 316 3 4 pb+3
 110 OT 78 Amari_Gaines 6'5 310 2 -6
 111 OT 70 Brock_Tanner 6'6 322 3 -10
@@ -63,12 +63,12 @@ const CLUBS=[
 6 P 6 Toby_Marchetti 6'2 210 1 0 leg=68 acc=70
 126 LS 46 Grady_Pullman 6'2 238 3 0`},
 {name:'Northmen',abbr:'NOR',kit:'riv',hud:'#7fb8e8',dot:'#4f8fc0',dark:'#24507a',lit:'#4f8fc0',look:'Defense first',
- about:'Man coverage, blitzes and the most feared pass rusher in the league. The offense runs the ball, throws short and protects the lead.',
+ about:'The best defense in the league: man coverage, blitzes and the most feared pass rusher alive. The offense runs the ball, throws short and protects the lead.',
  say:['They bring pressure and play you man to man all day long.','On offense they run it, throw it short and let that defense win the game.'],
  style:{run:.07,go:-.35,huddle:1,forms:{spread:10,trips:14,ace:28,iform:24,tight:24},plays:{slantflat:1.7,papost:1.5,ycross:1.5,stick:1.5,curlflat:1.4,verts:.4,dagger:.6,power:1.4},cover:{c1:2.1,c3:.95,c4:.6,c2:.7},blitz:1.5,fav:['power','slantflat','ycross','papost'],call:['man','mblitz']},men:`
 12 QB 9 Anders_Falkner 6'5 226 3 -1 qa+3
 101 QB 15 Brody_Keaton 6'3 220 1 -10
-28 RB 34 Isaac_Durham 6'0 221 2 2 pw+6 el-4
+28 RB 34 Isaac_Durham 6'0 221 2 1 pw+6 el-4
 102 RB 29 Kelvin_Stroud 5'11 212 4 -5
 103 RB 36 Finn_Gallagher 5'10 208 3 -10
 44 FB 40 Otto_Lindqvist 6'1 250 3 3
@@ -81,19 +81,19 @@ const CLUBS=[
 87 TE 81 Warren_Tuggle 6'4 258 2 1 rb+4
 106 TE 49 Jamal_Easton 6'3 248 4 -7
 107 TE 85 Cody_Van_Horn 6'5 255 3 -10
-64 LT 74 Ezekiel_Strand 6'6 322 4 0 pb-4
-71 LG 66 Bjorn_Halvorsen 6'5 326 3 2
-55 C 63 Patrick_Dunleavy 6'3 306 1 1
-66 RG 69 Roosevelt_King 6'4 318 2 1
-72 RT 71 Hank_Bowers 6'6 320 3 -2
+64 LT 74 Ezekiel_Strand 6'6 322 4 -2 pb-4
+71 LG 66 Bjorn_Halvorsen 6'5 326 3 0
+55 C 63 Patrick_Dunleavy 6'3 306 1 -1
+66 RG 69 Roosevelt_King 6'4 318 2 -1
+72 RT 71 Hank_Bowers 6'6 320 3 -4
 108 OT 75 Donovan_Rusk 6'5 314 4 -8
 109 OT 77 Leif_Arneson 6'7 318 3 -11
 110 OG 65 Curtis_Maynard 6'4 316 2 -8
 111 OC 60 Jesse_Trumbull 6'2 304 1 -10
 90 DE 99 Viktor_Stahl 6'5 272 3 0 * pm=96 fm=99 fs=99 sh=94 sp=6.9 pu=86 wr=92 hp=96 str=90 sta=90 tou=90
-58 DE 56 Amadou_Sylla 6'4 258 4 3
-97 DT 95 Goliath_Jennings 6'3 334 4 5
-93 DT 97 Erik_Thorvald 6'4 302 3 5
+58 DE 56 Amadou_Sylla 6'4 258 4 12
+97 DT 95 Goliath_Jennings 6'3 334 4 13
+93 DT 97 Erik_Thorvald 6'4 302 3 13
 112 DE 90 Preston_Duke 6'4 264 2 -5
 113 DE 59 Nico_Ferraro 6'3 255 1 -8
 114 DE 98 Kwame_Boateng 6'5 266 4 -10
@@ -101,19 +101,19 @@ const CLUBS=[
 116 DT 94 Dominic_Petrov 6'3 308 3 -8
 117 DT 96 Jarrett_Moss 6'4 310 4 -11
 118 DT 78 Tobias_Crane 6'1 322 1 -13
-52 LB 54 Roman_Castellano 6'2 242 1 5
-54 LB 50 Micah_Dupree 6'1 232 4 5 pu+3
-50 LB 53 Gareth_Holloway 6'3 248 3 3
+52 LB 54 Roman_Castellano 6'2 242 1 12
+54 LB 50 Micah_Dupree 6'1 232 4 12 pu+3
+50 LB 53 Gareth_Holloway 6'3 248 3 11
 119 LB 57 Terrell_Banks 6'2 238 2 -6
 120 LB 45 Jonas_Wexler 6'1 235 3 -10
 126 LB 51 Nate_Ballard 6'2 237 1 -12
-24 CB 1 Kaden_Royce 6'0 195 2 0
-31 CB 27 Lavelle_Simms 6'1 199 4 4 cv+5
-20 CB 22 Tariq_Winslow 5'11 190 4 4
+24 CB 1 Kaden_Royce 6'0 195 2 3
+31 CB 27 Lavelle_Simms 6'1 199 4 9 cv+5
+20 CB 22 Tariq_Winslow 5'11 190 4 9
 121 CB 30 Emmett_Graves 5'10 188 1 -6
 122 CB 37 Rocco_Bianchi 6'0 196 1 -11
-33 S 31 Solomon_Drake 6'1 212 4 5 hp+4
-27 S 20 Henrik_Dahl 6'0 205 3 5 cv+6
+33 S 31 Solomon_Drake 6'1 212 4 11 hp+4
+27 S 20 Henrik_Dahl 6'0 205 3 10 cv+6
 123 S 43 Jalen_Pruitt 5'11 204 2 -6
 124 S 28 Walker_Nash 6'1 207 3 -10
 3 K 8 Sven_Kessler 6'1 198 3 0 leg=74 acc=72
@@ -123,15 +123,15 @@ const CLUBS=[
  about:'No weak spot and the deepest bench in the league. They mix run and pass and take whatever you give them, and one side of the field belongs to their corner.',
  say:['They do everything well, and you never know what is coming next.','There is not one weak spot on that roster to pick on.'],
  style:{run:0,go:0,huddle:.9,forms:{spread:24,trips:22,ace:24,iform:15,tight:15},plays:{stick:1.4,curlflat:1.3,insidezone:1.3,paflood:1.3},cover:{},blitz:1,fav:['stick','curlflat','insidezone','paflood'],call:['c3','c4']},men:`
-12 QB 5 Marcus_Bellamy 6'2 215 2 2
+12 QB 5 Marcus_Bellamy 6'2 215 2 5
 101 QB 11 Grant_Holloman 6'4 222 3 -6
 28 RB 22 Rafael_Ibarra 5'11 213 1 1
 102 RB 26 Deion_Parrish 5'10 207 4 -4
 103 RB 39 Tucker_Lane 5'11 219 3 -8 pw+6
 44 FB 42 Abel_Kamaka 6'0 244 2 0
 81 WR 80 Zion_Bridges 6'1 199 4 -1
-22 WR 4 Mateo_Solis 5'11 193 1 1
-88 WR 15 Carter_Langford 6'2 208 3 1
+22 WR 4 Mateo_Solis 5'11 193 1 3
+88 WR 15 Carter_Langford 6'2 208 3 3
 104 WR 12 Devin_Marlowe 6'0 194 2 -4
 105 WR 86 Keanu_Palakiko 6'1 202 2 -6
 106 WR 16 Rashid_Coleman 5'10 186 4 -8 sp+.2
@@ -139,28 +139,28 @@ const CLUBS=[
 87 TE 84 Jabari_Knox 6'4 256 4 0
 107 TE 89 Luke_Brannigan 6'4 249 3 -5
 108 TE 46 Manu_Tafoya 6'3 258 1 -8
-64 LT 72 Solomon_Akana 6'5 316 2 1
-71 LG 68 Brett_Dawkins 6'4 314 3 1
-55 C 52 Elliott_Nakamura 6'2 303 1 1
-66 RG 65 Jermaine_Foy 6'4 317 4 1
+64 LT 72 Solomon_Akana 6'5 316 2 2 rb+2
+71 LG 68 Brett_Dawkins 6'4 314 3 2 rb+2
+55 C 52 Elliott_Nakamura 6'2 303 1 2 rb+2
+66 RG 65 Jermaine_Foy 6'4 317 4 2 rb+2
 72 RT 79 Cullen_Hargrove 6'6 319 3 1
 109 OT 70 Ty_Bankston 6'5 312 4 -5
 110 OT 77 Ivan_Morozov 6'6 320 3 -8
 111 OG 63 Marlon_Peete 6'3 315 2 -5
 112 OC 61 Sam_Ridgeway 6'3 305 1 -8
-90 DE 94 Darnell_Foxworth 6'5 270 4 1
-58 DE 51 Hayes_Conroy 6'3 254 3 1
-97 DT 92 Tevita_Moala 6'3 322 2 1
-93 DT 90 Isaiah_Grimes 6'4 300 4 1
+90 DE 94 Darnell_Foxworth 6'5 270 4 5
+58 DE 51 Hayes_Conroy 6'3 254 3 5
+97 DT 92 Tevita_Moala 6'3 322 2 3
+93 DT 90 Isaiah_Grimes 6'4 300 4 3
 113 DE 91 Jordan_Blakely 6'4 265 2 -4
 114 DE 58 Kip_Sorensen 6'4 258 3 -6
 115 DE 95 Alonzo_Pratt 6'3 260 4 -9
 116 DT 97 Ramon_Cantu 6'2 314 1 -4
 117 DT 99 Dewayne_Hollis 6'3 308 4 -7
 118 DT 93 Joel_Stanfield 6'4 304 3 -11
-52 LB 55 Anthony_Reyes 6'2 239 1 1
-54 LB 48 Khalil_Winfield 6'1 233 4 1
-50 LB 53 Drew_Costigan 6'3 246 3 1
+52 LB 55 Anthony_Reyes 6'2 239 1 4
+54 LB 48 Khalil_Winfield 6'1 233 4 4
+50 LB 53 Drew_Costigan 6'3 246 3 4
 119 LB 59 Simeon_Cobbs 6'2 237 2 -5
 120 LB 49 Austin_Leavitt 6'1 231 3 -8
 24 CB 2 Cassius_Vane 6'1 196 4 0 * cv=99 pu=97 wr=84 st=97 hp=72 hn=90 sp=8.75 sta=92 tou=82
@@ -169,8 +169,8 @@ const CLUBS=[
 121 CB 27 Brandon_Ware 6'0 194 4 -4
 122 CB 35 Kai_Nakoa 5'11 191 2 -7
 123 CB 38 Dorian_Wells 6'1 198 4 -10
-33 S 33 Terrence_Oakley 6'1 208 2 1
-27 S 30 Logan_Pryce 6'0 203 3 1
+33 S 33 Terrence_Oakley 6'1 208 2 4
+27 S 30 Logan_Pryce 6'0 203 3 4
 124 S 29 Ahmad_Rivers 5'11 200 4 -4
 125 S 36 Cooper_Haines 6'1 206 3 -8
 3 K 7 Diego_Salvatore 5'11 189 1 0 leg=76 acc=80

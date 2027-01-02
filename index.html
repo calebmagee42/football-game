@@ -480,7 +480,7 @@ function stash(all){tag();if(S.sim){S.past.push(...S.sim.fouls);S.sim.fouls=[]}i
 // how late defenders find the ball and answer a break, by who has the ball: the computer's defense is a little sharper than yours
 // The computer's defense also learns who you like: once one man gets more than a quarter of your last ten throws, they start to watch for him, and by half of them everybody does.
 function liked(q){const L=!M&&G.tgt||[];if(L.length<4)return 0;let n=0;for(const k of L)if(k===q.num)n++;return clamp((n/Math.max(6,L.length)-.25)/.3,0,1)}
-const SHARP=[.5,.58],DEF={lag:.25,lo:.45,hi:.88,hold:.7,tight:.95,sit:1,cush:1,read:.6,ready:.8,see:1,wait:.7},READ=.45,wary=()=>M&&G.dcalls?clamp((G.dcalls.reduce((a,b)=>a+b,0)-1.5)/4.5,0,1):0;
+const SHARP=[.5,.58],DEF={lag:.25,lo:.45,hi:.88,hold:.7,tight:.95,sit:1,cush:1,read:.6,ready:.8,deep:1.6,see:1,wait:.7},READ=.45,wary=()=>M&&G.dcalls?clamp((G.dcalls.reduce((a,b)=>a+b,0)-1.5)/4.5,0,1):0;
 function jobs(){const C=S.C,P=S.P;
   if(S.kick){                                                            // everybody on the line takes the man across from him, from the inside out. Against ten somebody on the edge comes free, but he has the longest way
     const punt=S.kick.k==='punt',m=new Map,B=[...S.ol,P.Y,P.U,...(punt?[]:[P.X,P.Z])].filter(p=>p&&!p.down).sort((a,b)=>a.d-b.d),T=S.rush.slice().sort((a,b)=>a.d-b.d),side=R()<.5,free=[];while(T.length>B.length)free.push(side?T.shift():T.pop());
@@ -574,7 +574,7 @@ const loose=()=>S.phase==='live'&&S.go&&(S.go.tuck||Math.abs(S.qb.d-MID)>52);   
 // Line.js moves every blocker and every defender who is tied up; a defender who gets loose is handed to the tackle physics.
 const ways=()=>{if(!S.ret||S.ret.how!=='punt')return null;const m=new Map;for(const p of S.all)if(!p.def&&p.mk&&p.mk.def&&!p.mk.down&&p!==S.ret.p)m.set(p,{man:p.mk});return m.size?m:null};
 function engage(r,tacklers,pocket){
-  for(const T of tacklers){T.ready=10+(pocket?0:S.open_field?.1+.18*R():S.took?.12+.25*R()+(T.role==='lb'?0:.25):S.kind==='run'?DEF.ready*(T.box?.4+.25*R():T.role==='db'||T.role==='fs'?.5+.3*R():.38+.3*R()):(dist(T,r)<22?.03:.12)+.12*R()-.002*(T.k.pu-70));T.want=T.top;T.picked=0}
+  for(const T of tacklers){T.ready=10+(pocket?0:S.open_field?.1+.18*R():S.took?.12+.25*R()+(T.role==='lb'?0:.25):S.kind==='run'?(T.role==='db'||T.role==='fs'?DEF.deep*(.5+.3*R()):DEF.ready*(T.box?.4+.25*R():.38+.3*R())):(dist(T,r)<22?.03:.12)+.12*R()-.002*(T.k.pu-70));T.want=T.top;T.picked=0}
   if(S.sim){for(const q of S.sim.hits)if(!q.R){q.R=S.sim.R;(S.oldHits=S.oldHits||[]).push(q)}}if(S.sim&&S.sim.fouls.length)stash();r.want=pocket?0:r.top;r.wantD=0;r.hitT=-9;const mates=S.all.filter(p=>!p.def&&p!==r),seed=1+Math.floor(R()*1e6);
   r.past=[];S.sim=Sim.open({live:1,R:r,tacklers,mates,box:[TOP,BOT],goal:GOAL,pocket},seed);
   for(const T of tacklers)if(T.down)T.hit=1;
@@ -876,7 +876,7 @@ const snapShot=()=>cast().map(p=>({x:PX(p.x)+(FL()?-p.ox:p.ox),d:PY(p.d)+p.oy,z:
 const stray=()=>{const m=S.sim,q=S.prop;return q?{x:PX(q.x),d:PY(q.y),z:q.z,ang:q.ang}:m&&m.ball&&!m.owner?{x:PX(m.ball.x),d:PY(m.ball.d),z:m.ball.z,ang:m.ball.ang}:null};   // a ball nobody is holding
 const T24=1/24;
 // A number that went bad must never stop the game: put the man back where he was a moment ago, standing still.
-const oops=[];function sane(){for(const p of S.all){const v=p.x+p.d+p.vx+p.vd+p.tx+p.td+p.phase;if(v-v===0&&p.phase>=0)p.ok_=[p.x,p.d,p.tx,p.td];else{if(oops.length<20)oops.push([S.phase,S.kick&&S.kick.k,p.team,p.num,p.job,p.x,p.d,p.vx,p.vd,p.tx,p.td,p.phase,p.down,S.t]);const o=p.ok_||[LOS,210,0,0];[p.x,p.d,p.tx,p.td]=o;p.vx=p.vd=p.wx=p.wd=0;p.phase=p.phase<0?(p.phase%8+8)%8:0}}}
+const oops=[];function sane(){for(const p of cast()){const v=p.x+p.d+p.vx+p.vd+p.tx+p.td+p.phase;if(v-v===0&&p.phase>=0)p.ok_=[p.x,p.d,p.tx,p.td];else{if(oops.length<20)oops.push([S.phase,S.kick&&S.kick.k,p.team,p.num||p.who,p.job,p.x,p.d,p.vx,p.vd,p.tx,p.td,p.phase,p.down,S.t]);const o=p.ok_||[p.home||LOS,210,0,0];[p.x,p.d,p.tx,p.td]=o;p.vx=p.vd=p.wx=p.wd=0;p.phase=p.phase<0?(p.phase%8+8)%8:0}}}
 function record(dt){sane();S.tick+=dt;if(S.tick<T24)return;S.tick%=T24;
   if(S.sim)for(const T of S.sim.tacklers){const m=S.sim.R,over=m.down&&Sim.mag(T)>1&&Math.abs(T.x-m.x)<20&&Math.abs(T.d-m.d)<7;T.lying=over?2.4:0}
   for(const p of cast())p.pose=posed(p);
